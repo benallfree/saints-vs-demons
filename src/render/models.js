@@ -178,6 +178,8 @@ export class Model extends Rig {
     this.flag = chain('flag');
     // How fast the fighter is moving forward and up, smoothed, for the things that trail behind.
     this.drift = this.lift = 0;
+    // How fast the fighter is turning around, smoothed.
+    this.spin = 0;
     if (id === 'tolliver') this.addHalo();
   }
 
@@ -201,7 +203,7 @@ export class Model extends Rig {
     halo.position.set(-2, 12.6, 0);
     this.bones.head.add(halo);
 
-    // The abbey's hand bell, hung from the belt on the camera's side.
+    // The abbey's hand bell, hung from the belt on his right side.
     const bell = this.bell = new THREE.Group(), metal = gold();
     const outline = [[0, 4.4], [0.9, 4.3], [1.3, 3.7], [1.45, 2.4], [1.75, 1.2], [2.4, 0.35], [2.65, 0], [2.4, 0], [1.6, 1.1], [0, 3.6]].reverse().map(p => new THREE.Vector2(...p));
     const shell = new THREE.Mesh(new THREE.LatheGeometry(outline, 32), metal);
@@ -215,25 +217,30 @@ export class Model extends Rig {
     this.bones.skirt.add(bell);
   }
 
-  place(pose, { x, y, facing, time, shake = 0 }) {
+  /** yaw is how far the body is turned: 0 faces right, and half a circle faces left. Halfway the chest is toward the camera. */
+  place(pose, { x, y, yaw, time, shake = 0 }) {
     const j = solve(pose, this.id), b = this.bones, size = SIZE[this.id];
     this.uniforms.ground.value = -y;
     if (time !== this.lastTime) {
       const limit = v => Math.max(-7, Math.min(7, v));
-      this.drift += (limit((x - (this.lastX ?? x)) * facing) - this.drift) * 0.12;
+      this.drift += (limit((x - (this.lastX ?? x)) * Math.cos(yaw)) - this.drift) * 0.12;
+      // A new round or Pio's reappearance turns the body in one step, and nothing swings from that.
+      const turned = yaw - (this.lastYaw ?? yaw);
+      this.spin += ((Math.abs(turned) > 1 ? 0 : turned) - this.spin) * 0.35;
       this.lift += (limit(y - (this.lastY ?? y)) - this.lift) * 0.15;
-      Object.assign(this, { lastX: x, lastY: y, lastTime: time });
+      Object.assign(this, { lastX: x, lastY: y, lastYaw: yaw, lastTime: time });
     }
     this.group.position.set(x + shake, y, 0);
-    // Mirroring instead of turning keeps the chest toward the camera on both sides.
-    this.group.scale.set(facing, 1, 1);
+    this.group.rotation.y = -yaw;
+    // The head turns first, and cloth and everything that hangs follows late.
+    const late = this.spin * 1.3, left = (1 - pose.side) / 2;
     const turn = (bone, at, roll, yaw) => {
       bone.position.fromArray(at);
       bone.quaternion.setFromAxisAngle(Z, roll).multiply(new THREE.Quaternion().setFromAxisAngle(Y, yaw));
     };
     turn(b.torso, j.hip, pose.roll - pose.lean, -pose.twist);
-    turn(b.skirt, j.hip, pose.roll - pose.lean * 0.35, -pose.twist * 0.5);
-    turn(b.head, j.head, pose.roll - pose.lean * 0.3 - pose.head, -0.45);
+    turn(b.skirt, j.hip, pose.roll - pose.lean * 0.35, -pose.twist * 0.5 + late * 0.6);
+    turn(b.head, j.head, pose.roll - pose.lean * 0.3 - pose.head, -0.45 * pose.side - late * 0.7);
 
     const dir = new THREE.Vector3(), across = new THREE.Vector3(), side = new THREE.Vector3(), m = new THREE.Matrix4();
     const stretch = (bone, a, c) => {
@@ -253,7 +260,8 @@ export class Model extends Rig {
       const raised = Math.min(1, Math.max(0, (a[1] + y - 6) / 12));
       const shin = Math.atan2(a[1] - k[1], a[0] - k[0]);
       foot.position.fromArray(a);
-      foot.rotation.set(0, s === 'B' ? -0.35 : -0.1, raised * (shin + Math.PI / 2) * 0.8);
+      // The toes point outward, more so on the camera's side.
+      foot.rotation.set(0, (s === 'B' ? -0.35 + left * 0.25 : -0.1 + left * 0.45) - pose['step' + s], raised * (shin + Math.PI / 2) * 0.8);
     }
     const hands = solveHands(pose, j, this.id), basis = (bone, ax, ay, at) => {
       across.fromArray(ax);
@@ -265,32 +273,36 @@ export class Model extends Rig {
       const h = hands[s];
       basis(b['hand' + s], h.palm, h.fingers, h.wrist.map((v, i) => v - h.fingers[i] * WRIST * size));
     }
-    if (this.tail.length) this.swingTail(j.hip, pose, time);
-    if (this.cape.length) this.swingCape(pose, size, time);
-    if (b.wingB) this.beatWings(size, time, y);
+    if (this.tail.length) this.swingTail(j.hip, pose, time, late);
+    if (this.cape.length) this.swingCape(pose, size, time, late);
+    if (b.wingB) this.beatWings(size, time, y, left, late);
     if (b.sword) basis(b.sword, hands.B.edge, hands.B.way, hands.B.grip);
-    if (b.staff) this.holdStaff(pose, hands.F, size, y, time);
+    if (b.staff) this.holdStaff(pose, hands.F, size, y, time, left, late);
+    this.uniforms.gaze.value.x = -0.22 * pose.side;
     this.uniforms.pulse.value = 1.5 + 0.5 * Math.sin(time * 0.07);
-    if (this.bell) this.bell.rotation.set(Math.sin(time * 0.09) * 0.12, 0, pose.lean * 0.35 - pose.roll + Math.sin(time * 0.07) * 0.1);
+    if (this.bell) this.bell.rotation.set(Math.sin(time * 0.09) * 0.12 - late * 0.8, 0, pose.lean * 0.35 - pose.roll + Math.sin(time * 0.07) * 0.1);
   }
 
-  swingTail(hip, pose, time) {
-    const size = SIZE[this.id], step = 5.4 * size, at = new THREE.Vector3(hip[0] - 3.2 * size, hip[1] - 2, 0), move = new THREE.Vector3();
+  swingTail(hip, pose, time, late) {
+    const size = SIZE[this.id], step = 5.4 * size, at = new THREE.Vector3(hip[0] - 3.2 * size, hip[1] - 2, 0), move = new THREE.Vector3(), behind = new THREE.Quaternion();
     let angle = 2.1 - pose.lean * 0.6 + pose.roll * 0.4;
     this.tail.forEach((bone, i) => {
       angle += i < 4 ? 0.08 : -0.25;
       bone.position.copy(at);
       bone.rotation.set(Math.sin(time * 0.045 - i * 0.4) * 0.2, 0, angle + Math.sin(time * 0.06 - i * 0.55) * 0.14);
-      at.add(move.set(0, step, 0).applyEuler(bone.rotation));
+      bone.quaternion.premultiply(behind.setFromAxisAngle(Y, late * (0.5 + i * 0.2)));
+      at.add(move.set(0, step, 0).applyQuaternion(bone.quaternion));
       at.y = Math.max(at.y, 3);
     });
   }
 
   /** The staff stands upright and slides through the hand, so that its foot stays above the floor. */
-  holdStaff(pose, hand, size, y, time) {
+  holdStaff(pose, hand, size, y, time, left, late) {
     const staff = this.bones.staff, angle = Math.atan2(hand.way[1], hand.way[0]), up = Math.sin(angle);
     staff.position.fromArray(hand.grip);
-    const below = Math.min(58 * size, up > 0.25 ? (staff.position.y - 1 + y * 0.6) / up : 58 * size);
+    // A fighter who faces left has the staff on the camera's side. A banner would hide the face there, so it is carried higher.
+    const raised = this.flag.length ? left * 12 * Math.max(0, up) : 0;
+    const below = Math.min(58 * size, up > 0.25 ? (staff.position.y - 1 + y * 0.6) / up : 58 * size) - raised;
     staff.rotation.set(0, 0, angle - Math.PI / 2);
     staff.position.x -= Math.cos(angle) * below;
     staff.position.y -= up * below;
@@ -300,16 +312,16 @@ export class Model extends Rig {
     this.flag.forEach((bone, i) => {
       bone.position.copy(at);
       const droop = (0.1 + i * 0.05) * (1 - wind) - this.lift * 0.04;
-      bone.rotation.set(0, Math.sin(time * 0.1 - i * 1.05) * (0.16 + i * 0.1), pose.roll * 0.7 + droop + Math.sin(time * 0.07 - i * 0.8) * 0.06);
+      bone.rotation.set(0, Math.sin(time * 0.1 - i * 1.05) * (0.16 + i * 0.1) + late * (0.4 + i * 0.25), pose.roll * 0.7 + droop + Math.sin(time * 0.07 - i * 0.8) * 0.06);
       at.add(move.set(-10.5 * size, 0, 0).applyEuler(bone.rotation));
     });
   }
 
   /** The cape hangs from the shoulders and trails behind when the fighter moves. */
-  swingCape(pose, size, time) {
+  swingCape(pose, size, time, late) {
     const torso = this.bones.torso, at = new THREE.Vector3(-7, 23, 0).multiplyScalar(size).applyQuaternion(torso.quaternion).add(torso.position), move = new THREE.Vector3();
-    const q = new THREE.Quaternion(), twist = new THREE.Quaternion().setFromAxisAngle(Y, -pose.twist * 0.8);
-    const back = 0.1 + Math.max(-0.1, this.drift * 0.14) + Math.max(-0.1, Math.min(0.9, -this.lift * 0.14));
+    const q = new THREE.Quaternion(), twist = new THREE.Quaternion().setFromAxisAngle(Y, -pose.twist * 0.8 + late * 0.5);
+    const back = 0.1 + Math.max(-0.1, this.drift * 0.14) + Math.max(-0.1, Math.min(0.9, -this.lift * 0.14)) + Math.abs(late) * 0.35;
     this.cape.forEach((bone, i) => {
       const swing = -back * (0.55 + i * 0.28) - 0.05 * Math.sin(time * 0.055 - i * 0.8) * (1 + i * 0.5) - Math.max(0, pose.lean) * 0.35 * (i ? 0.5 : 1);
       bone.position.copy(at);
@@ -318,29 +330,30 @@ export class Model extends Rig {
     });
   }
 
-  beatWings(size, time, y) {
+  /** left is 0 for a fighter who faces right and 1 for left. The wing on the far side is held higher, so that it can be seen. */
+  beatWings(size, time, y, left, late) {
     const torso = this.bones.torso, flying = Math.min(1, y / 25), beat = Math.sin(time * (flying > 0.1 ? 0.3 : 0.05)) * (0.05 + flying * 0.35);
     for (const [name, q] of [['wingF', -1], ['wingB', 1]]) {
       const bone = this.bones[name];
       bone.position.set(-5.5, 17, q * 3.5).multiplyScalar(size).applyQuaternion(torso.quaternion).add(torso.position);
-      bone.quaternion.copy(torso.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(q * (0.12 + beat * 0.5), q * (0.38 + beat), beat * 0.6 - 0.12 * flying - (q < 0 ? 0.5 : 0), 'YXZ')));
+      bone.quaternion.copy(torso.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(q * (0.12 + beat * 0.5), q * (0.38 + beat) + late * 0.3, beat * 0.6 - 0.12 * flying - 0.5 * (q < 0 ? 1 - left : left), 'YXZ')));
     }
   }
 }
 
 /** The wolf runs, or stands and breathes when speed is 0. */
 class Wolf extends Rig {
-  place({ x, y, z, facing, speed, time }) {
+  place({ x, y, z, yaw, speed, time }) {
     const b = this.bones, t = time * 0.42, run = Math.min(1, speed / 4);
     this.group.position.set(x, y, z);
-    this.group.scale.set(facing, 1, 1);
+    this.group.rotation.y = -yaw;
     this.uniforms.ground.value = -y;
     const bob = Math.sin(t) * 2.4 * run + Math.sin(time * 0.06) * 0.25 * (1 - run), pitch = Math.cos(t) * 0.13 * run;
     b.body.position.set(0, 22 + bob, 0);
     b.body.rotation.set(0, 0, pitch);
     const attach = (bone, px, py, pz = 0) => bone.position.set(px, py, pz).applyEuler(b.body.rotation).add(b.body.position);
     attach(b.head, 17, 7);
-    b.head.rotation.set(0, (1 - run) * (0.25 + Math.sin(time * 0.017) * 0.25), -0.25 * run - pitch * 0.5 + Math.sin(time * 0.06) * 0.02);
+    b.head.rotation.set(0, (1 - run) * (0.25 + Math.sin(time * 0.017) * 0.25) * Math.cos(yaw), -0.25 * run - pitch * 0.5 + Math.sin(time * 0.06) * 0.02);
     attach(b.tail, -15, 3);
     b.tail.rotation.set(0, Math.sin(time * 0.09) * 0.2 * (1 - run), 0.35 - 0.75 * run + Math.sin(t) * 0.15 * run);
     for (const [name, px, pz, phase] of [['legFF', 11, -3.6, 0], ['legFB', 11, 3.6, 0.7], ['legBF', -11, -3.4, 2.9], ['legBB', -11, 3.4, 3.6]]) {

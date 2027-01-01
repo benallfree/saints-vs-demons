@@ -6,10 +6,10 @@ import { createMatch, stepMatch } from '../src/sim/match.js';
 import { HANDS, SIZE, solve, solveHands, strikingJoint, targetPose } from '../src/render/poses.js';
 
 test('every drawn punch and kick reaches its hit box while it is active', () => {
-  for (const d of Object.values(FIGHTERS)) {
+  for (const d of Object.values(FIGHTERS)) for (const facing of [1, -1]) {
     for (const [name, mv] of Object.entries(d.moves)) {
       if (name === 'special') continue;
-      const f = { id: d.id, state: 'attack', move: name, t: mv.startup, y: mv.air ? 40 : 0, touched: false };
+      const f = { id: d.id, facing, state: 'attack', move: name, t: mv.startup, y: mv.air ? 40 : 0, touched: false };
       const pose = targetPose(f);
       let [x, y] = solve(pose, d.id)[strikingJoint(name)];
       if (d.blade && name.endsWith('HP')) {
@@ -18,8 +18,8 @@ test('every drawn punch and kick reaches its hit box while it is active', () => 
         y += Math.sin(pose.weapon) * d.blade;
       }
       const { hit } = mv;
-      assert.ok(x > hit.x + hit.w * 0.6 && x <= hit.x + hit.w, `${d.id} ${name} x ${x.toFixed(1)} in ${hit.x}..${hit.x + hit.w}`);
-      assert.ok(y >= hit.y - 3 && y <= hit.y + hit.h + 3, `${d.id} ${name} y ${y.toFixed(1)} in ${hit.y}..${hit.y + hit.h}`);
+      assert.ok(x > hit.x + hit.w * 0.6 && x <= hit.x + hit.w, `${d.id} ${name} facing ${facing} x ${x.toFixed(1)} in ${hit.x}..${hit.x + hit.w}`);
+      assert.ok(y >= hit.y - 3 && y <= hit.y + hit.h + 3, `${d.id} ${name} facing ${facing} y ${y.toFixed(1)} in ${hit.y}..${hit.y + hit.h}`);
     }
   }
 });
@@ -66,9 +66,9 @@ function* drawn(id) {
   }
 }
 function* hands() {
-  for (const id of Object.keys(FIGHTERS)) for (const [name, f] of drawn(id)) {
-    const p = targetPose({ id, vy: 0, ...f }, 0), j = solve(p, id), both = solveHands(p, j, id);
-    for (const [i, b] of [[0, 'F'], [1, 'B']]) yield { id, f, j, b, h: both[b], kind: HANDS[id][i], name: `${id} ${name} hand ${b}` };
+  for (const id of Object.keys(FIGHTERS)) for (const facing of [1, -1]) for (const [name, f] of drawn(id)) {
+    const p = targetPose({ id, facing, vy: 0, ...f }, 0), j = solve(p, id), both = solveHands(p, j, id);
+    for (const [i, b] of [[0, 'F'], [1, 'B']]) yield { id, f, j, b, h: both[b], kind: HANDS[id][i], name: `${id} ${name} facing ${facing > 0 ? 'right' : 'left'}, hand ${b}` };
   }
 }
 

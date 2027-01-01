@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { loadModel, plainMaterial } from '../render/models.js';
 import { solve } from '../render/poses.js';
+import { isHidden } from '../render/turning.js';
 import { STEPS_PER_SECOND } from '../sim/match.js';
-import { axes, FOV, mirrorView, orbit, pan, presetView, readAddress, SURFACES, VIEWS, writeAddress, zoom } from './camera.js';
-import { CHARACTERS, describe, hasMove, isHidden, moveList, Playback, titleOf } from './moves.js';
+import { axes, FOV, orbit, pan, presetView, readAddress, sideView, SURFACES, VIEWS, writeAddress, zoom } from './camera.js';
+import { CHARACTERS, describe, hasMove, moveList, Playback, titleOf } from './moves.js';
 
 const SPEEDS = [1, 0.5, 0.25, 0.1];
 /** Degrees a second. */
@@ -32,7 +33,7 @@ document.body.innerHTML = `
   <h2>View</h2><div id="views" class="grid"></div>
   <div class="row"><button data-do="reset" title="R">Reset</button><button data-do="turntable" title="T">Turntable</button></div>
   <h2>Surface</h2><div id="surfaces" class="row"></div>
-  <div class="row"><button data-do="skeleton" title="K">Skeleton</button><button data-do="mirrored" title="M. The game mirrors the fighter on the right.">Mirrored</button></div>
+  <div class="row"><button data-do="skeleton" title="K">Skeleton</button><button data-do="left" title="L. This is how the fighter stands on the right side of the game.">Faces left</button></div>
 </section>
 <section id="right"><h2>Move</h2><div id="moves" class="list"></div></section>
 <section id="bottom">
@@ -238,10 +239,10 @@ const actions = {
   },
   turntable: () => toggle('turning', !state.turning),
   skeleton: () => toggle('skeleton', !state.skeleton),
-  mirrored: () => {
+  left: () => {
     state.facing = -state.facing;
-    toggle('mirrored', state.facing < 0);
-    setView(mirrorView(state.view));
+    toggle('left', state.facing < 0);
+    setView(sideView(state.view));
     if (play) goTo(play.time);
   },
   play: () => setPlaying(!state.playing),
@@ -268,7 +269,7 @@ scrub.oninput = () => play && pauseAt(play.time - play.index + Number(scrub.valu
 
 const KEYS = {
   Space: 'play', ArrowLeft: 'back', Comma: 'back', ArrowRight: 'forward', Period: 'forward', ArrowUp: 'moveUp', ArrowDown: 'moveDown',
-  BracketLeft: 'previous', BracketRight: 'next', KeyR: 'reset', KeyT: 'turntable', KeyK: 'skeleton', KeyM: 'mirrored', KeyG: 'gray', KeyW: 'wire', KeyH: 'hide', Escape: 'leave',
+  BracketLeft: 'previous', BracketRight: 'next', KeyR: 'reset', KeyT: 'turntable', KeyK: 'skeleton', KeyL: 'left', KeyG: 'gray', KeyW: 'wire', KeyH: 'hide', Escape: 'leave',
 };
 const REPEATS = ['back', 'forward', 'moveUp', 'moveDown'];
 addEventListener('keydown', e => {
@@ -319,11 +320,9 @@ function draw() {
     floor.position.x = -((x * state.facing) % TILE);
     center.y += frame.y;
     if (view.head) {
-      center.x += model.bones.head.position.x * state.facing;
-      center.y += model.bones.head.position.y;
-      center.z += model.bones.head.position.z;
+      center.add(model.bones.head.position.clone().applyQuaternion(model.group.quaternion));
     }
-    const hidden = isHidden(frame.f);
+    const hidden = !!frame.f && isHidden(frame.f);
     model.group.traverse(o => { if (o.isMesh && o !== bones) o.visible = !hidden; });
     bones.visible = state.skeleton;
     if (state.skeleton) drawBones();
@@ -374,7 +373,7 @@ new ResizeObserver(() => {
 markSurface(state.surface);
 markSpeed(state.speed);
 toggle('skeleton', state.skeleton);
-toggle('mirrored', state.facing < 0);
+toggle('left', state.facing < 0);
 setPlaying(state.playing);
 showCharacter(state.id, state.step);
 requestAnimationFrame(loop);

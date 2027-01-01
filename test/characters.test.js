@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { axes, mirrorView, orbit, pan, presetView, readAddress, VIEWS, writeAddress, zoom } from '../src/characters/camera.js';
-import { CHARACTERS, describe, isHidden, moveList, Playback, record } from '../src/characters/moves.js';
+import { axes, sideView, orbit, pan, presetView, readAddress, VIEWS, writeAddress, zoom } from '../src/characters/camera.js';
+import { CHARACTERS, describe, moveList, Playback, record } from '../src/characters/moves.js';
+import { isHidden } from '../src/render/turning.js';
 import { FIGHTERS } from '../src/sim/fighters.js';
 
 const fighters = Object.keys(FIGHTERS);
@@ -71,8 +72,8 @@ test('the preset views look from the side they are named after', () => {
   assert.deepEqual(out('front', -1), [-1, 0, 0]);
   assert.deepEqual(out('near', -1), [0, 0, 1]);
   for (const name of Object.keys(VIEWS)) {
-    const flipped = axes(mirrorView(presetView(name, 'joan'))).out, mirrored = axes(presetView(name, 'joan', -1)).out;
-    flipped.forEach((v, i) => assert.ok(Math.abs(v - mirrored[i]) < 1e-9, name));
+    const flipped = axes(sideView(presetView(name, 'joan'))).out, turned = axes(presetView(name, 'joan', -1)).out;
+    flipped.forEach((v, i) => assert.ok(Math.abs(v - turned[i]) < 1e-9, name));
   }
 });
 

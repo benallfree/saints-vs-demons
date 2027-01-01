@@ -45,15 +45,15 @@ export function pan(view, dx, dy, height) {
   const { right, up } = axes(view), unit = (2 * view.distance * Math.tan((FOV / 2) * RAD)) / height;
   return { ...view, offset: view.offset.map((v, i) => v + (up[i] * dy - right[i] * dx) * unit) };
 }
-/** The same view of the mirrored character. */
-export const mirrorView = view => ({ ...view, yaw: 180 - view.yaw, offset: [-view.offset[0], view.offset[1], view.offset[2]] });
+/** The view from the same place relative to the character and the game's camera, when the character faces the other way. */
+export const sideView = view => ({ ...view, yaw: 180 - view.yaw, offset: [-view.offset[0], view.offset[1], view.offset[2]] });
 
 export const SURFACES = { colors: 'Colors', gray: 'Gray', wire: 'Wireframe' };
 
 /** Reads what to show from the page address, and replaces anything missing or unknown with a default. */
 export function readAddress(search) {
   const q = new URLSearchParams(search), id = CHARACTERS.includes(q.get('characters')) ? q.get('characters') : CHARACTERS[0];
-  const facing = q.has('mirrored') ? -1 : 1, move = hasMove(id, q.get('move')) ? q.get('move') : 'idle';
+  const facing = q.get('facing') === 'left' ? -1 : 1, move = hasMove(id, q.get('move')) ? q.get('move') : 'idle';
   const named = q.get('view'), numbers = (named ?? '').split(',').map(Number);
   let view = presetView(Object.hasOwn(VIEWS, named ?? '') ? named : 'angled', id, facing);
   if (numbers.length === 7 && numbers.every(Number.isFinite)) {
@@ -72,6 +72,6 @@ export function writeAddress({ id, move, facing, view, step, surface, skeleton }
   parts.push('view=' + [yaw, view.pitch, view.distance, ...view.offset].map(short).concat(view.head ? 1 : 0).join());
   if (surface !== 'colors') parts.push(`surface=${surface}`);
   if (skeleton) parts.push('skeleton=1');
-  if (facing < 0) parts.push('mirrored=1');
+  if (facing < 0) parts.push('facing=left');
   return '?' + parts.join('&');
 }

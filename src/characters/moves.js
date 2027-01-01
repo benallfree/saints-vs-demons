@@ -2,7 +2,7 @@
 //
 // Every move is recorded from the real match rules, one frame for each step, so that it has the poses and the timing of a
 // fight. The steps in which a hit stops both fighters are left out.
-import { blend, followRate, targetPose } from '../render/poses.js';
+import { Follower, isHidden, yawAt } from '../render/turning.js';
 import { FIGHTERS, SAINTS } from '../sim/fighters.js';
 import { DOWN, HK, HP, LEFT, LK, LP, RIGHT, SP, UP } from '../sim/input.js';
 import { createMatch, currentMove, data, STAGE_W, stepMatch } from '../sim/match.js';
@@ -12,6 +12,8 @@ export const titleOf = id => FIGHTERS[id]?.title ?? "Francis's wolf";
 
 // Directions relative to the opponent, which become left and right when the move is recorded.
 const AWAY = 1 << 10, TOWARD = 1 << 11;
+/** When the opponent changes sides and when it comes back, in the move that turns around. */
+const CROSSINGS = [10, 50];
 /** Standing steps before and after a move, so that it begins and ends at rest. */
 const LEAD = 10, TAIL = 25;
 
@@ -48,6 +50,7 @@ const FIGHTER_MOVES = {
   hitLow: struck('Hit while crouching', HP, { keys: ducked }),
   knockdown: struck('Knocked down', DOWN | HK),
   ko: struck('Knocked out', HP, { ko: true }),
+  turn: { name: 'Turn around', keys: [], turns: true },
   win: { name: 'Win', keys: [], wins: true },
 };
 const WOLF_MOVES = {
@@ -62,7 +65,8 @@ export const moveList = id => Object.entries(movesOf(id)).map(([key, m]) => [key
 export const hasMove = (id, move) => Object.hasOwn(movesOf(id), move);
 
 /**
- * Records a move. Each frame has the fighter's state in f, the height y, and x, how far it has moved toward the opponent.
+ * Records a move. Each frame has the fighter's state in f, the height y, and x, how far it has moved toward the side that it
+ * faced at the start. facing in f is 1 while it faces that side.
  * travel is how far the whole move goes. loop is true if the last frame leads into the first.
  */
 export function record(id, move) {
@@ -79,9 +83,11 @@ export function record(id, move) {
 
   const frames = [], lastKey = Math.max(0, ...spec.keys.map(([from, steps]) => from + steps));
   const warmUp = spec.loop ? 5 : 0, most = spec.loop ? warmUp + spec.loop : spec.wins ? 110 : 400;
+  const start = m.fighters[side].facing;
   let x = 0, rest = 0;
   for (let step = 0; frames.length < most && (spec.loop || rest < TAIL); step++) {
     const foe = m.fighters[1 - side], before = m.fighters[side], frozen = m.stop > 0, from = before.x, facing = before.facing;
+    if (spec.turns && CROSSINGS.includes(step)) foe.x = 2 * from - foe.x;
     let keys = 0;
     for (const [first, steps, buttons] of spec.keys) if (step >= first && step < first + steps) keys |= buttons;
     // The opponent attacks at step 20. Holding away only while the attack lands keeps the fighter from walking off.
@@ -95,13 +101,13 @@ export function record(id, move) {
     m.shots = [];
     if (frozen) continue;
     const f = m.fighters[side];
-    if (frames.length) x += (f.x - from) * facing;
-    frames.push({ x, y: f.y, f: { id, state: f.state, t: f.t, move: f.move, y: f.y, vy: f.vy, crouching: f.crouching, touched: f.touched } });
-    if (step >= lastKey && step > 24 && (f.state === 'idle' || (f.ko && f.state === 'down'))) rest++;
+    if (frames.length) x += (f.x - from) * start;
+    frames.push({ x, y: f.y, f: { id, facing: f.facing * start, state: f.state, t: f.t, move: f.move, y: f.y, vy: f.vy, crouching: f.crouching, touched: f.touched } });
+    if (step >= lastKey && step > (spec.turns ? CROSSINGS[1] : 24) && (f.state === 'idle' || (f.ko && f.state === 'down'))) rest++;
   }
   if (!spec.loop) return { loop: false, travel: x, frames };
-  const cut = frames.slice(warmUp), speed = cut[1].x - cut[0].x, start = cut[0].x;
-  return { loop: true, travel: speed * cut.length, frames: cut.map(c => ({ ...c, x: c.x - start })) };
+  const cut = frames.slice(warmUp), speed = cut[1].x - cut[0].x, begin = cut[0].x;
+  return { loop: true, travel: speed * cut.length, frames: cut.map(c => ({ ...c, x: c.x - begin })) };
 }
 
 /** Says what the game is doing in a frame, such as "attack standHP, startup 3 of 8". */
@@ -120,12 +126,6 @@ export function describe({ f, speed }) {
   }
   return `attack ${f.move}${part}${isHidden(f) ? ', hidden' : ''}`;
 }
-/** Padre Pio can't be seen for part of his special move. */
-export function isHidden(f) {
-  const hidden = f && currentMove(f)?.hidden;
-  return !!hidden && f.t >= hidden[0] && f.t < hidden[1];
-}
-
 /** Steps to replay before a frame, until the pose and the things that trail behind no longer depend on where it began. */
 const SETTLE = 60;
 
@@ -135,21 +135,23 @@ const SETTLE = 60;
  */
 export class Playback {
   constructor(id, move) {
-    Object.assign(this, { id, move, clip: record(id, move), time: 0, pose: null });
+    Object.assign(this, { id, move, clip: record(id, move), time: 0, body: null });
   }
 
   get length() { return this.clip.frames.length; }
   get index() { return ((this.time % this.length) + this.length) % this.length; }
   get frame() { return this.clip.frames[this.index]; }
+  /** The pose that is drawn now, or null for the wolf. */
+  get pose() { return this.body?.pose ?? null; }
   get x() { return Math.floor(this.time / this.length) * this.clip.travel + this.frame.x; }
 
   place(model, facing) {
-    const { f, y, speed } = this.frame, at = { x: this.x * facing, y, facing, time: this.time };
-    if (!f) return model.place({ ...at, z: 0, speed });
-    const target = targetPose(f, this.time);
-    const fresh = !this.pose || (!this.clip.loop && this.index === 0);
-    this.pose = fresh ? target : blend(this.pose, target, followRate(f));
-    model.place(this.pose, at);
+    const { f, y, speed } = this.frame, at = { x: this.x * facing, y, time: this.time };
+    if (!f) return model.place({ ...at, z: 0, yaw: yawAt(facing < 0 ? 1 : 0), speed });
+    const shown = { ...f, facing: f.facing * facing };
+    if (!this.body || (!this.clip.loop && this.index === 0)) this.body = new Follower(shown, this.time);
+    else this.body.step(shown, this.time);
+    model.place(this.body.pose, { ...at, yaw: this.body.yaw });
   }
 
   /** Goes one step forward. */
@@ -160,8 +162,8 @@ export class Playback {
 
   /** Goes to any step, forward or back. */
   seek(time, model, facing = 1) {
-    this.pose = null;
-    Object.assign(model, { drift: 0, lift: 0, lastX: undefined, lastY: undefined, lastTime: undefined });
+    this.body = null;
+    Object.assign(model, { drift: 0, lift: 0, spin: 0, lastYaw: undefined, lastX: undefined, lastY: undefined, lastTime: undefined });
     for (this.time = time - SETTLE; this.time < time; this.time++) this.place(model, facing);
     this.place(model, facing);
   }

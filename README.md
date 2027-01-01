@@ -98,12 +98,12 @@ the eight fighters and Francis's wolf. Open it in any of these ways:
 | Play or pause | Button | Space |
 | One step back or forward | Buttons or the slider | Left and right arrows, or comma and period |
 | Gray surface, wireframe, skeleton | Buttons | G, W, K |
-| Mirrored, as the game shows the fighter on the right | Button | M |
+| Turn the character to face left, as the fighter on the right does | Button | L |
 | Hide the panels | | H |
 | Go to the game | | Esc |
 
 The speed buttons slow the move down to a half, a quarter or a tenth. The moves are recorded from the match rules, so each
-step is the one that the game shows. The steps in which a hit stops both fighters are left out. Effects and shots aren't shown.
+step is the one that the game shows. Turn around shows how a fighter changes sides. The steps in which a hit stops both fighters are left out. Effects and shots aren't shown.
 
 The address changes with what is shown. While a move is paused, the address has its step too, so a copied address opens the
 same picture.
@@ -117,7 +117,9 @@ page. During a match, a demo or a menu, the page waits until the title screen is
   Move timing, damage and hit boxes are in `src/sim/fighters.js`.
 - `src/demo.js` chooses the rounds of the demo. It plays each round ahead of time without drawing it, to find one in which the
   saint's special move lands.
-- `src/render/` draws the match with three.js. `poses.js` holds the fighters' poses, and `stages/` the stages.
+- `src/render/` draws the match with three.js. `poses.js` holds the fighters' poses, and `stages/` the stages. `turning.js` turns
+  a fighter around in ten steps when it changes sides. Poses are written for a fighter who faces right. A fighter who faces left
+  is the same body turned around, so a sword stays in the right hand. `facingLeft()` in `poses.js` turns its chest toward the camera.
 - `src/characters/` is the character browser. `moves.js` records the moves, `camera.js` has the views and the page address, and
   `browser.js` draws the page. `src/start.js` starts either this or the game.
 - `src/sound.js` starts the music and the sound effects. It makes simple effects itself when the recordings don't load.

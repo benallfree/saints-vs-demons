@@ -1,12 +1,14 @@
 // Draws a match. step() follows each simulation step, render() draws a picture.
 import * as THREE from 'three';
-import { currentMove, hitBox, hurtBoxes, shotBox, STAGE_W } from '../sim/match.js';
+import { hitBox, hurtBoxes, shotBox, STAGE_W } from '../sim/match.js';
 import { Effects } from './effects.js';
 import { loadModel } from './models.js';
-import { blend, followRate, targetPose } from './poses.js';
 import { Stage } from './stage.js';
+import { Follower, isHidden, turnOn, yawAt } from './turning.js';
 
 const FOV = 30;
+/** How many steps the wolf takes to turn around. */
+const WOLF_TURN = 8;
 
 export class View {
   constructor(canvas) {
@@ -71,13 +73,13 @@ export class View {
     this.fighters = m.fighters.map(f => {
       const model = this.models[f.id];
       this.scene.add(model.group);
-      return { model, pose: targetPose(f), flash: 0 };
+      return { model, body: new Follower(f), flash: 0 };
     });
     this.round = m.round;
     this.orbit = 0;
     this.effects.embers = this.stage.embers;
     const friend = m.fighters.findIndex(f => f.id === 'francis');
-    this.wolf = friend < 0 ? null : { owner: friend, x: m.fighters[friend].x - m.fighters[friend].facing * 50, z: -30, facing: m.fighters[friend].facing, speed: 0 };
+    this.wolf = friend < 0 ? null : { owner: friend, x: m.fighters[friend].x - m.fighters[friend].facing * 50, z: -30, turn: m.fighters[friend].facing < 0 ? 1 : 0, speed: 0 };
     if (this.wolf) this.scene.add(this.models.wolf.group);
   }
 
@@ -85,7 +87,7 @@ export class View {
   moveWolf(m) {
     const w = this.wolf, f = m.fighters[w.owner], shot = m.shots.find(s => s.owner === w.owner);
     if (shot) {
-      Object.assign(w, { x: shot.x + shot.facing * 8, facing: shot.facing, speed: shot.spec.speed });
+      Object.assign(w, { x: shot.x + shot.facing * 8, turn: turnOn(w.turn, shot.facing, WOLF_TURN), speed: shot.spec.speed });
       w.z += (2 - w.z) * 0.25;
       return;
     }
@@ -94,7 +96,7 @@ export class View {
     w.x += step;
     w.z += (-30 - w.z) * 0.1;
     w.speed += ((near ? 0 : Math.abs(step) + 1.5) - w.speed) * 0.2;
-    w.facing = near ? f.facing : Math.sign(gap);
+    w.turn = turnOn(w.turn, near ? f.facing : Math.sign(gap), WOLF_TURN);
   }
 
   step(m) {
@@ -111,10 +113,7 @@ export class View {
     }
     this.shake *= 0.86;
     if (!m.stop) {
-      this.fighters.forEach((v, i) => {
-        const f = m.fighters[i];
-        v.pose = blend(v.pose, targetPose(f, this.time), followRate(f));
-      });
+      this.fighters.forEach((v, i) => v.body.step(m.fighters[i], this.time));
     }
     for (const v of this.fighters) v.flash = Math.max(0, v.flash - 0.22);
     if (this.wolf && !m.stop) this.moveWolf(m);
@@ -187,12 +186,11 @@ export class View {
     this.fighters.forEach((v, i) => {
       const f = m.fighters[i];
       const struck = m.stop > 0 && f.state !== 'attack' && v.flash > 0;
-      v.model.place(v.pose, { x: f.x, y: f.y, facing: f.facing, time: this.time, shake: struck ? (this.time % 2 ? 2 : -2) : 0 });
+      v.model.place(v.body.pose, { x: f.x, y: f.y, yaw: v.body.yaw, time: this.time, shake: struck ? (this.time % 2 ? 2 : -2) : 0 });
       v.model.flash(v.flash * 0.75);
-      const hidden = currentMove(f)?.hidden;
-      v.model.group.visible = !(hidden && f.t >= hidden[0] && f.t < hidden[1]) && (this.closeUp === null || this.closeUp === i);
+      v.model.group.visible = !isHidden(f) && (this.closeUp === null || this.closeUp === i);
     });
-    if (this.wolf) this.models.wolf.place({ ...this.wolf, y: 0, time: this.time });
+    if (this.wolf) this.models.wolf.place({ ...this.wolf, yaw: yawAt(this.wolf.turn), y: 0, time: this.time });
     this.effects.draw();
     this.stage.update(this.time / 60, this.focus.x);
     if (this.boxes.visible) this.drawBoxes(m);

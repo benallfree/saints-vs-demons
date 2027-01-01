@@ -1,17 +1,21 @@
 // Turns a fighter's state into joint positions. No three.js here, so the tests can check that strikes reach their boxes.
 //
-// The frame is the fighter's own: x points at the opponent, y up, z at the camera, with the feet at the origin.
+// The frame is the fighter's own: x points at the opponent, y up, z to the fighter's right, with the feet at the origin.
+// Poses are written for a fighter who faces right, whose right side is toward the camera. "Near" and "far" mean that view.
+// facingLeft() changes them for the other side, where the body is turned around and its left side is toward the camera.
 // A pose holds the hip position, body angles, and targets for the hands and ankles. Elbows and knees are solved from those.
 // weapon is the angle of a sword in the near hand: 0 points at the opponent, and a quarter turn points up. staff leans a pole
 // in the far hand forward. lift raises the near elbow, from 0 to 1. palmF and fingersF say where the far hand's palm and
 // fingers point, and palmB and fingersB those of the near hand. Without fingers, a hand is in line with its forearm.
-// Limbs ending in F are on the far side and lead the stance. Limbs ending in B are on the near side, at the rear.
+// Limbs ending in F are the left ones, on the far side, and lead the stance. Limbs ending in B are the right ones, at the rear.
+// close turns the chest away from the camera for a fighter who faces left, where an arm needs the room.
+// side is 1 for a fighter who faces right and -1 for left. stepF and stepB turn a foot ahead of the body during a turn.
 import { currentMove, data, isActive } from '../sim/match.js';
 
 const pose = (hip, [lean, twist, head, roll = 0], hf, hb, ff, fb, weapon = 0.7) => ({
   hx: hip[0], hy: hip[1], lean, twist, head, roll, weapon,
   hfx: hf[0], hfy: hf[1], hfz: hf[2], hbx: hb[0], hby: hb[1], hbz: hb[2],
-  ffx: ff[0], ffy: ff[1], ffz: ff[2], fbx: fb[0], fby: fb[1], fbz: fb[2], staff: 0, lift: 0, ...aim(),
+  ffx: ff[0], ffy: ff[1], ffz: ff[2], fbx: fb[0], fby: fb[1], fbz: fb[2], staff: 0, lift: 0, side: 1, close: 0, stepF: 0, stepB: 0, ...aim(),
 });
 /** The keys for the directions of both hands, each as [palm, fingers]. */
 function aim(far = [], near = []) {
@@ -31,6 +35,7 @@ const HIT_LOW = pose([-8, 22], [-0.3, 0.8, -0.4], [10, 36, -12], [-6, 30, 15], [
 const LAUNCHED = pose([0, 40], [-0.2, 0.5, -0.3, 1.0], [16, 82, -12], [10, 84, 14], [10, 6, -7], [-2, 2, 8]);
 const DOWN = pose([0, 9], [0, 0.9, 0, 1.5], [3, 46, -15], [-2, 20, 19], [8, -30, -7], [2, -33, 8], 0.06);
 DOWN.lift = 1;
+PREJUMP.close = 0.15;
 const GETUP = pose([-4, 20], [0.7, 0.6, 0.2], [20, 15, -14], [6, 24, 12], [10, 4, -8], [-14, 4, 9]);
 
 const with_ = (base, ...changes) => Object.assign({}, base, ...changes);
@@ -75,13 +80,13 @@ const ATTACKS = {
   crouchLK: ['ff', with_(CROUCH, { ffx: 10, ffy: 12 }), with_(CROUCH, { hx: -2, lean: -0.05 })],
   crouchHK: ['fb', with_(CROUCH, { fbx: -4, fby: 8, fbz: 18, twist: 1.0 }),
     with_(CROUCH, { hx: 2, hy: 19, lean: -0.5, twist: -0.3, hfx: -8, hfy: 20, hfz: -16, hbx: -20, hby: 12, hbz: 14, ffx: 2, weapon: 0.3 })],
-  airLP: ['hf', with_(AIR, { hfx: 14, hfy: 63, hfz: -11 }), with_(AIR, { hy: 46, lean: 1.0, twist: 0.9, weapon: -0.2 })],
+  airLP: ['hf', with_(AIR, { hfx: 14, hfy: 63, hfz: -11 }), with_(AIR, { hy: 46, lean: 1.0, twist: 0.9, weapon: -0.2, close: 0.5 })],
   airHP: ['hb', with_(AIR, { hbx: -8, hby: 88, hbz: 14, lean: 0, weapon: 0.8 }), with_(AIR, { hy: 46, lean: 1.15, twist: -0.5, weapon: -0.35, hfx: 4, hfy: 56, hfz: -16 })],
   airLK: ['ff', with_(AIR, { ffx: 14, ffy: 34 }), with_(AIR, { lean: 0.1, fbx: -2, fby: 30 })],
   airHK: ['fb', with_(AIR, { fbx: 2, fby: 34, fbz: 12 }), with_(AIR, { hx: 4, lean: -0.35, twist: -0.3, ffx: 2, ffy: 32, hbx: -16, hby: 62, weapon: 2.3 })],
 };
 /** A sword reaches further than a fist, so the body stays back. */
-const BLADED = { standHP: { hx: 4, lean: -0.1, twist: 0, lift: 0 }, crouchHP: { lean: -0.2, twist: -0.2 } };
+const BLADED = { standHP: { hx: 4, lean: -0.1, twist: 0, lift: 0, close: 0.6 }, crouchHP: { lean: -0.2, twist: -0.2 } };
 const SPECIALS = {
   teresa: [with_(STANCES.teresa, { lean: 0.4, head: 0.3, hfx: 12, hfy: 57, hbx: 12, hby: 57 }),
     with_(STANCES.teresa, { lean: 0.02, head: -0.15, hfx: 29, hfy: 68, hfz: -12, hbx: 27, hby: 66, hbz: 14 }, aim())],
@@ -97,7 +102,7 @@ const SPECIALS = {
     with_(STANCES.francis, { hx: 3, lean: 0.2, twist: 0.4, hfx: 33, hfy: 66, hfz: -6, hbx: -8, hby: 56, hbz: 20, ffx: 15 }, aim([[0, -1, 0.1], [1, 0.1, 0]], [[0.2, -1, -0.4]]))],
   tolliver: [with_(STANCE, { hx: -6, hy: 36, lean: -0.1, twist: 1.1, hfx: -6, hfy: 44, hfz: 8, hbx: -12, hby: 44, hbz: 14 }),
     with_(STANCE, { hx: 6, hy: 35, lean: 0.25, twist: 0.1, hfx: 37, hfy: 56, hfz: -5, hbx: 37, hby: 50, hbz: 6, ffx: 22, fbx: -18 }, aim([[0, -1, 0]], [[0, -1, 0]]))],
-  skarn: [with_(CROUCH, { hx: -8, hy: 27, lean: 0.6, twist: 0.9, hfx: 2, hfy: 30, hbx: -18, hby: 34, hbz: 16 }),
+  skarn: [with_(CROUCH, { hx: -8, hy: 27, lean: 0.6, twist: 0.9, close: 0.2, hfx: 2, hfy: 30, hbx: -18, hby: 34, hbz: 16 }),
     with_(STANCE, { hx: 0, hy: 33, lean: 1.0, twist: 0.3, head: -0.5, hfx: 30, hfy: 42, hfz: -12, hbx: -12, hby: 40, hbz: 18 })],
 };
 
@@ -121,6 +126,15 @@ function aimed(p, id, far = 'guard', near = far) {
     return own[0].some(Boolean) ? own : (AIMS[HANDS[id][i]]?.[role] ?? []).map(([x, y, z]) => [x, y, z * q]);
   });
   return { ...p, ...aim(...sides) };
+}
+
+/**
+ * The same pose for a fighter who faces left. The body is turned around, so the right hand is on the far side now, and each
+ * hand and foot does what it does on the other side. Only the chest and the head turn further, toward the camera.
+ */
+function facingLeft(p, f) {
+  const shown = f.state === 'win' || f.state === 'down' || f.state === 'launched';
+  return { ...p, side: -1, twist: shown ? -p.twist : p.twist * 0.55 - 0.65 + p.close };
 }
 
 const KEYS = Object.keys(STANCE);
@@ -183,7 +197,10 @@ function walk(base, t, dir) {
 
 const STATE_AIMS = { block: 'block', hit: 'loose', launched: 'loose', down: 'floor', getup: 'loose' };
 /** The pose that a fighter's current state calls for. time is in steps and only drives breathing. */
-export const targetPose = (f, time = 0) => aimed(statePose(f, time), f.id, STATE_AIMS[f.state]);
+export const targetPose = (f, time = 0) => {
+  const p = aimed(statePose(f, time), f.id, STATE_AIMS[f.state]);
+  return f.facing < 0 ? facingLeft(p, f) : p;
+};
 
 function statePose(f, time) {
   const breath = Math.sin(time * 0.07);
