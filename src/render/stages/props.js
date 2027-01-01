@@ -1,7 +1,7 @@
 // Things that several stages use: melted candles, rubble, columns and mist.
 import * as THREE from 'three';
-import { lathe, reshape, rockGeometry, weld } from './geometry.js';
-import { clamp, fractal, mix, noise, smooth } from './random.js';
+import { lathe, reshape, rockGeometry } from './geometry.js';
+import { fractal, mix, noise, smooth } from './random.js';
 
 /** One candle with a melted top and wax that ran down. Its foot is the origin. Returns the height of the wick's tip. */
 export function candleGeometry(random, height, radius) {
@@ -115,4 +115,66 @@ export function rubble(b, count, spot, { small = 3, large = 13, color = 1, y = 0
     else b.add(rockGeometry(r, s > 6 ? 5 : 3), { at: [at[0], y + s * 0.3, at[1]], turn: [r() * 6, r() * 6, r() * 6], size: [s * (0.8 + r() * 0.5), s * (0.6 + r() * 0.4), s * (0.8 + r() * 0.4)], color: c });
   }
 }
-export { clamp, weld };
+
+/** Flags, hanging cloth and washing. All pieces that share a material are one mesh that moves in the shader. */
+export class Cloths {
+  constructor(kit) {
+    this.kit = kit;
+    this.parts = { position: [], normal: [], uv: [], color: [], across: [], down: [], move: [] };
+    this.index = [];
+  }
+
+  /**
+   * corner is the fixed upper corner, across and down the two edges. free says which edge moves: 'side' for a flag on a pole,
+   * 'bottom' for cloth on a line. part is the piece of the picture to use, as [u0, v0, u1, v1].
+   */
+  add(corner, across, down, { color = [1, 1, 1], free = 'bottom', amount = 1, droop = 0, part = [0, 0, 1, 1], nx = 26, ny = 18 } = {}) {
+    const p = this.parts, base = p.position.length / 3, phase = this.kit.random() * 20;
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+      const u = i / nx, v = j / ny;
+      p.position.push(...corner);
+      p.normal.push(0, 0, 1);
+      p.color.push(...color);
+      p.across.push(...across, u);
+      p.down.push(...down, v);
+      p.move.push(phase, free === 'side' ? amount : -amount, droop);
+      p.uv.push(mix(part[0], part[2], u), mix(part[3], part[1], v));
+      if (i < nx && j < ny) {
+        const a = base + j * (nx + 1) + i, b = a + nx + 1;
+        this.index.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    }
+  }
+
+  finish(material = {}) {
+    const g = new THREE.BufferGeometry(), sizes = { uv: 2, across: 4, down: 4 };
+    for (const [name, list] of Object.entries(this.parts)) g.setAttribute(name, new THREE.Float32BufferAttribute(list, sizes[name] ?? 3));
+    g.setIndex(this.index);
+    const head = `attribute vec4 across; attribute vec4 down; attribute vec3 move;
+      vec3 cloth(vec3 corner, float u, float v, float t) { vec3 n = normalize(cross(down.xyz, across.xyz)), p = corner + across.xyz * u + down.xyz * v; float s = move.x;
+        if (move.y > 0.) { float k = move.y * length(across.xyz) * .1; p += n * k * u * (sin(u * 7. - t * 5.2 + s + v * .8) + .45 * sin(u * 13. - t * 8.3 + s * 2. - v * 2.)); p.y -= move.z * u * u * length(across.xyz) * (1. + .12 * sin(t * 2.1 + s)); p -= across.xyz * u * .06 * (1. + sin(u * 7. - t * 5.2 + s)); }
+        else { float k = -move.y * length(down.xyz); p += n * k * (.05 * v * (.25 + v) * (sin(t * 1.5 + s + u * 2.) + .5 * sin(t * 2.7 + s * 2. + u * 5.)) + .028 * (.3 + v) * sin(u * 17. + s + .8 * sin(v * 3. + s))); p.y -= move.z * 4. * u * (1. - u) * length(across.xyz) * (1. - .4 * v); }
+        return p; }`;
+    const vertex = `{ vec3 a = cloth(position, across.w, down.w, time), b = cloth(position, across.w + .012, down.w, time), d = cloth(position, across.w, down.w + .015, time); transformed = a; vNormal = normalize(normalMatrix * cross(d - a, b - a)); }`;
+    const m = new THREE.Mesh(g, this.kit.surface(null, { side: THREE.DoubleSide, rough: 0.9, vary: 0.3, head, vertex, ...material }));
+    m.castShadow = m.receiveShadow = true;
+    m.frustumCulled = false;
+    return this.kit.add(m);
+  }
+}
+
+/** A flat floor at y = 0. */
+export function floor(kit, surface, [x0, x1, z0, z1], options) {
+  const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2), b = kit.builder();
+  b.add(g);
+  return kit.add(b.mesh(kit.surface(surface, options), { cast: false }));
+}
+
+/** A spoked wooden wheel that stands in the xy plane, with its middle at the origin. */
+export function wheel(b, matrix, radius, { spokes = 12, color = 0.8 } = {}) {
+  const put = (g, c = color) => b.add(g, { matrix, color: c });
+  put(new THREE.TorusGeometry(radius, radius * 0.075, 8, 48));
+  put(new THREE.TorusGeometry(radius * 1.03, radius * 0.05, 4, 48), 0.25);
+  put(new THREE.CylinderGeometry(radius * 0.14, radius * 0.14, radius * 0.4, 16).rotateX(Math.PI / 2));
+  for (let i = 0; i < spokes; i++) put(new THREE.CylinderGeometry(radius * 0.03, radius * 0.045, radius * 0.9, 7).translate(0, radius * 0.52, 0).rotateZ((i / spokes) * 6.2832));
+}

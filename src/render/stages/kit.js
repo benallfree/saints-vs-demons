@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { STAGE_W } from '../../sim/match.js';
 import { Builder } from './geometry.js';
 import { seeded } from './random.js';
-import { NOISE, paint, picture, RECIPES, surfaceMaps } from './textures.js';
+import { paint, picture, RECIPES, surfaceMaps } from './textures.js';
 
 export const MID = STAGE_W / 2;
 /** A color as it appears on the screen, for the sky and the haze. */
@@ -75,13 +75,13 @@ export class Kit {
    * A material. name is a recipe from textures.js, or null for a plain surface. wind bends points by their height, glow
    * makes the vertex colors shine, and wet adds shallow puddles.
    */
-  surface(name, { color = 0xffffff, normal = 1, rough = 1, wind = 0, glow = 0, wet = 0, vary = 1, detail = '', vertex = '', ...options } = {}) {
+  surface(name, { color = 0xffffff, normal = 1, rough = 1, wind = 0, glow = 0, wet = 0, vary = 1, detail = '', vertex = '', head = '', fragmentHead = '', after = '', ...options } = {}) {
     const maps = name ? this.texture(name) : {};
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, color, roughness: rough, metalness: 0, ...(maps.map && { ...maps, aoMap: maps.roughnessMap, normalScale: new THREE.Vector2(normal, normal) }), ...options });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.air, { time: this.time });
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform float time;')
+        .replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform float time;\n' + head)
         .replace('#include <begin_vertex>', `#include <begin_vertex>\n${vertex}`)
         .replace('#include <project_vertex>', `
           vec4 at = vec4(transformed, 1.);
@@ -92,19 +92,20 @@ export class Kit {
           ${wind ? `{ float k = ${num(wind)} * max(0., position.y); at.x += k * (sin(time * 1.7 + at.x * .031 + at.z * .05) + .5 * sin(time * 3.9 + at.x * .11)); at.z += k * .5 * sin(time * 2.3 + at.x * .07); }` : ''}
           vAt = at.xyz; vec4 mvPosition = viewMatrix * at; gl_Position = projectionMatrix * mvPosition;`);
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', `#include <common>\nuniform float time;${HAZE}
+        .replace('#include <common>', `#include <common>\nuniform float time;${fragmentHead}${HAZE}
           float hs(vec2 i) { return fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453); }
           float sn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + vec2(1, 1)), f.x), f.y); }`)
         .replace('#include <map_fragment>', `#include <map_fragment>
           ${vary ? 'vec2 wide = vAt.xz * .0137 + vAt.y * vec2(.011, .019); float broad = sn(wide * 1.7); diffuseColor.rgb *= mix(1., .62 + .76 * broad, ' + num(vary * 0.7) + ');' : ''}
-          ${wet ? `float pool = smoothstep(.56, .66, sn(vAt.xz * .021 + 3.) * .7 + sn(vAt.xz * .083) * .3) * ${num(wet)}; diffuseColor.rgb *= 1. - .5 * pool;` : ''}
+          ${wet ? `float pool = smoothstep(.56, .66, sn(vAt.xz * .021 + 3.) * .7 + sn(vAt.xz * .083) * .3) * ${num(wet)}; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .25 + .006, pool * .85);` : ''}
           ${detail}`)
-        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${wet ? 'normal = normalize(mix(normal, nonPerturbedNormal, pool * .93));' : ''}`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${wet ? 'normal = normalize(mix(normal, nonPerturbedNormal, smoothstep(0., .5, pool) * .985));' : ''}`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${wet ? 'roughnessFactor = mix(roughnessFactor, .08, pool);' : ''}`)
         .replace('#include <emissivemap_fragment>', glow ? `#ifdef USE_COLOR\n totalEmissiveRadiance += vColor.rgb * ${num(glow)};\n #endif` : '')
+        .replace('#include <lights_physical_fragment>', `${after}\n#include <lights_physical_fragment>`)
         .replace('#include <fog_fragment>', 'gl_FragColor.rgb = haze(gl_FragColor.rgb);');
     };
-    m.customProgramCacheKey = () => JSON.stringify([!!name, wind, glow, wet, vary, detail, vertex]);
+    m.customProgramCacheKey = () => JSON.stringify([!!name, wind, glow, wet, vary, detail, vertex, after]);
     return m;
   }
 
@@ -347,4 +348,3 @@ export class Kit {
     for (const t of this.owned) t.dispose();
   }
 }
-export { NOISE };

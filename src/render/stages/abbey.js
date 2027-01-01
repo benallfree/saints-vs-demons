@@ -196,7 +196,7 @@ function altar(kit, b) {
   for (let i = 0; i < P.count; i++) C.set(gold(P.getX(i), i >= 0 ? (Math.floor(i / 41) / 46) * 46 : 0) ? [1.5, 0.95, 0.32] : [0.5, 0.035, 0.05], i * 3);
   g.setAttribute('color', new THREE.BufferAttribute(C, 3));
   cloth.add(g, { at: [MID, top, z] });
-  kit.add(cloth.mesh(kit.surface('fur', { side: THREE.DoubleSide, vary: 0.5, normal: 0.5 })));
+  kit.add(cloth.mesh(kit.surface('weave', { side: THREE.DoubleSide, vary: 0.5, normal: 0.5 })));
   // A tall cross of gilded metal.
   const metal = kit.builder(), cz = z - 6;
   metal.add(lathe([[7, 0], [7, 1], [4, 2.2], [1.4, 3.4], [1.1, 6], [1.8, 7], [1.1, 8], [0.01, 8.4]], 24), { at: [MID, top, cz] });

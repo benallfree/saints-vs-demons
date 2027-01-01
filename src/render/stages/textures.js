@@ -57,9 +57,9 @@ export const RECIPES = {
   paving: { tile: 400, bump: 0.02, px: 2048, body: `
     vec2 w = uv + (vec2(fb(uv, 16., 3., 4), fb(uv, 16., 7., 4)) - .5) * .022; vec3 b = cells(w, 8., 2., .85);
     vec3 c = vec3(.53, .49, .43); float g = stone(uv * 4., c, 12.);
-    float broken = cracks(uv, 11., 90., .03) * step(.45, b.y), gap = smoothstep(.055, .015, b.x);
+    float broken = cracks(uv, 11., 90., .016) * step(.72, b.y), gap = smoothstep(.055, .015, b.x);
     c *= .66 + .55 * b.y; vec3 dirt = vec3(.14, .115, .085) * (.6 + .8 * vn(uv * 220., 220., 8.));
-    float soil = smoothstep(.52, .72, fb(uv, 8., 95., 5)) * .6; c = mix(c, dirt * 1.6, soil); c = mix(c, dirt, max(gap, broken * .85));
+    float soil = smoothstep(.52, .72, fb(uv, 8., 95., 5)) * .6; c = mix(c, dirt * 1.6, soil); c = mix(c, dirt, max(gap, broken * .55));
     float worn = smoothstep(.01, .16, b.x);
     o.h = (b.y - .5) * .3 + worn * .7 + g * .4 - broken * .4; o.c = c; o.r = .88 - .22 * worn * (1. - soil); o.ao = mix(.35, 1., smoothstep(0., .1, b.x)) * (1. - .45 * broken);` },
   // Smooth pale slabs with veins and thin gold joints.
@@ -103,7 +103,7 @@ export const RECIPES = {
     float w = .5 + .5 * sin(uv.x * 6.2831853 * 10.), g = fb(uv, 10., 8., 6), rust = smoothstep(.42, .62, fb(vec2(uv.x, uv.y * .5), 8., 20., 6));
     vec3 c = mix(vec3(.42, .43, .43), mix(vec3(.3, .14, .07), vec3(.5, .27, .13), g), rust) * (.6 + .6 * g); o.h = w * .8 + g * .12; o.c = c * mix(.6, 1., w); o.r = mix(.55, .92, rust); o.ao = mix(.7, 1., w);` },
   // Trodden earth with pebbles.
-  earth: { tile: 260, bump: 0.02, px: 2048, body: `
+  earth: { tile: 260, bump: 0.011, px: 2048, body: `
     float a = fb(uv, 7., 3., 8), fine = fb(uv, 90., 12., 4); vec3 p = cells(uv, 46., 20., .9), q = cells(uv, 110., 26., .9); float stoneA = smoothstep(.1, .2, p.x) * step(.8, p.y), stoneB = smoothstep(.12, .25, q.x) * step(.68, q.y);
     vec3 c = mix(vec3(.2, .145, .1), vec3(.4, .31, .225), a) * (.7 + .6 * fine); c = mix(c, vec3(.45, .42, .38) * (.6 + .7 * fract(p.y * 17.)), stoneA); c = mix(c, vec3(.4, .36, .31) * (.6 + .7 * fract(q.y * 23.)), stoneB);
     o.h = a * .9 + fine * .2 + stoneA * .5 * smoothstep(.0, .4, p.x) + stoneB * .22; o.c = c; o.r = .95 - .1 * stoneA; o.ao = .7 + .4 * a;` },
@@ -121,7 +121,10 @@ export const RECIPES = {
   bark: { tile: 60, bump: 0.16, px: 1024, body: `
     vec2 w = vec2(uv.x + (fb(uv, 6., 3., 4) - .5) * .12, uv.y * .5); vec2 q = vec2(w.x * 2., w.y); vec3 a = cells(vec2(fract(w.x), fract(w.y)) * vec2(1., .5), 14., 2., .9); float n = fb(uv, 16., 9., 6), ridge = pow(abs(2. * fb(vec2(w.x, w.y * .25), 16., 20., 4) - 1.), .6);
     o.h = ridge * .9 + n * .3; o.c = mix(vec3(.1, .075, .055), vec3(.36, .29, .22), ridge * .7 + n * .3) * (.7 + .5 * n); o.c = mix(o.c, vec3(.19, .25, .09), smoothstep(.55, .7, fb(uv, 5., 40., 6)) * .6); o.r = .95; o.ao = mix(.4, 1., ridge);` },
-  // Short fur or coarse cloth, nearly white so that the color comes from the mesh.
+  // Plain woven cloth or fired clay, nearly white so that the color comes from the mesh.
+  weave: { tile: 40, bump: 0.008, px: 512, body: `
+    float n = fb(uv, 90., 3., 3), m = fb(uv, 5., 20., 5); o.h = n + m * .8; o.c = vec3(.72 + .35 * n) * (.68 + .5 * m); o.r = .92; o.ao = .8 + .3 * m;` },
+  // Short fur, nearly white so that the color comes from the mesh. nearly white so that the color comes from the mesh.
   fur: { tile: 26, bump: 0.05, px: 1024, body: `
     vec2 w = vec2(uv.x + (fb(uv, 6., 3., 4) - .5) * .1, uv.y); float n = fb(vec2(w.x, w.y * .25), 48., 9., 4), m = fb(uv, 8., 20., 4); o.h = n; o.c = vec3(.55 + .6 * n) * (.75 + .4 * m); o.r = .95; o.ao = .6 + .6 * n;` },
 };
