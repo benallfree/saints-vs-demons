@@ -187,15 +187,18 @@ export class Sculpture {
     return [lo, hi];
   }
 
-  /** The surface as a mesh, with cells of the given size. links says which bones may share a vertex. */
-  mesh(cell, links = null, softness = 1.5) {
+  /**
+   * The surface as a mesh, with cells of the given size. links says which bones may share a vertex.
+   * fine gives smaller cells to a part of the space: { cell, from, to }, with corners in the rest pose.
+   */
+  mesh(cell, links = null, softness = 1.5, fine = null) {
     this.prepare();
-    const [lo, hi] = this.bounds(), n = lo.map((v, k) => Math.ceil((hi[k] - v) / cell) + 2);
-    const [nx, ny, nz] = n, grid = new Float32Array(nx * ny * nz).fill(50), id = (i, j, k) => i + nx * (j + ny * k);
+    const [lo, hi] = this.bounds(), [xs, ys, zs] = lo.map((v, k) => lines(v, hi[k] + cell * 2, cell, fine && [fine.cell, fine.from[k], fine.to[k]]));
+    const nx = xs.length, ny = ys.length, nz = zs.length, grid = new Float32Array(nx * ny * nz).fill(50), id = (i, j, k) => i + nx * (j + ny * k);
     // Blocks far from the surface are skipped after one look at their middle.
     const B = 4, diagonal = (B / 2 + 1) * cell * Math.sqrt(3) * 1.5 + 2;
     for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
-      const center = [lo[0] + (i + B / 2) * cell, lo[1] + (j + B / 2) * cell, lo[2] + (k + B / 2) * cell];
+      const center = [middle(xs, i, B), middle(ys, j, B), middle(zs, k, B)];
       const mid = this.at(...center, null, this.around(...center, diagonal));
       if (Math.abs(mid) > diagonal) {
         if (mid < 0) for (let c = k; c < Math.min(nz, k + B); c++) for (let b = j; b < Math.min(ny, j + B); b++) for (let a = i; a < Math.min(nx, i + B); a++) grid[id(a, b, c)] = -50;
@@ -203,7 +206,7 @@ export class Sculpture {
       }
       const near = this.around(...center, B * cell);
       for (let c = k; c < Math.min(nz, k + B); c++) for (let b = j; b < Math.min(ny, j + B); b++) for (let a = i; a < Math.min(nx, i + B); a++) {
-        grid[id(a, b, c)] = this.at(lo[0] + a * cell, lo[1] + b * cell, lo[2] + c * cell, null, near);
+        grid[id(a, b, c)] = this.at(xs[a], ys[b], zs[c], null, near);
       }
     }
     const cellVertex = new Map(), points = [], index = [];
@@ -223,7 +226,7 @@ export class Sculpture {
         count++;
       }
       cellVertex.set(id(i, j, k), points.length);
-      points.push([lo[0] + (i + sx / count) * cell, lo[1] + (j + sy / count) * cell, lo[2] + (k + sz / count) * cell]);
+      points.push([mix(xs[i], xs[i + 1], sx / count), mix(ys[j], ys[j + 1], sy / count), mix(zs[k], zs[k + 1], sz / count)]);
     }
     const quad = (a, b, c, d, flip) => {
       [a, b, c, d] = [a, b, c, d].map(q => cellVertex.get(q));
@@ -236,7 +239,7 @@ export class Sculpture {
       if (here !== grid[id(i, j + 1, k)] < 0) quad(id(i - 1, j, k - 1), id(i - 1, j, k), id(i, j, k), id(i, j, k - 1), !here);
       if (here !== grid[id(i, j, k + 1)] < 0) quad(id(i - 1, j - 1, k), id(i, j - 1, k), id(i, j, k), id(i - 1, j, k), !here);
     }
-    return this.finish(points, index, cell, links, softness);
+    return this.finish(points, index, fine?.cell ?? cell, links, softness);
   }
 
   finish(points, index, cell, links, softness) {
@@ -273,6 +276,17 @@ function vertex(out, p, n, color, surface, kind, weights) {
   const total = weights.reduce((s, w) => s + w[1], 0);
   out.weights.push(weights.map(([b, w]) => [b, w / total]));
 }
+
+/** Grid lines from a to b. Between from and to they are close together, and they spread out again on both sides. */
+function lines(a, b, cell, fine) {
+  const out = [a];
+  while (out.at(-1) < b) {
+    const v = out.at(-1), far = fine ? Math.max(fine[1] - v, v - fine[2], 0) : 0;
+    out.push(v + (fine ? Math.min(cell, fine[0] + far * 0.25) : cell));
+  }
+  return out;
+}
+const middle = (list, i, size) => (list[i] + list[Math.min(list.length - 1, i + size)]) / 2;
 
 /** A sheet of nu by nv quads. fn(u, v) gives { p, color, weights, rough, metal, glow, kind }, with p in the rest pose. */
 export function sheet(nu, nv, fn, { closed = false, flip = false } = {}) {

@@ -1,11 +1,12 @@
 // Sculpts the fighters and saves them in build/. A fighter is only redone when its files have changed.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { isMainThread, parentPort, Worker } from 'node:worker_threads';
 import { join, pack } from './sculpt/engine.mjs';
 
-const WORKERS = 4, IDS = ['tolliver', 'skarn', 'teresa', 'joan', 'michael', 'pio', 'patrick', 'francis', 'wolf'];
+const WORKERS = Math.max(2, Math.min(8, availableParallelism() - 2)), IDS = ['tolliver', 'skarn', 'teresa', 'joan', 'michael', 'pio', 'patrick', 'francis', 'wolf'];
 const out = new URL('../build/', import.meta.url);
 const load = id => import(`./sculpt/${id}.mjs`);
 
@@ -13,7 +14,7 @@ function stamp(id) {
   const h = createHash('sha256');
   const own = readFileSync(new URL(`sculpt/${id}.mjs`, import.meta.url), 'utf8');
   h.update(own);
-  for (const f of ['bake.mjs', 'sculpt/engine.mjs', 'sculpt/rest.mjs', ...(own.includes("'./parts.mjs'") ? ['sculpt/parts.mjs'] : [])]) h.update(readFileSync(new URL(f, import.meta.url)));
+  for (const f of ['bake.mjs', 'sculpt/engine.mjs', 'sculpt/rest.mjs', ...['parts', 'head'].filter(f => own.includes(`'./${f}.mjs'`)).map(f => `sculpt/${f}.mjs`)]) h.update(readFileSync(new URL(f, import.meta.url)));
   return h.digest('hex');
 }
 const upToDate = id => {
@@ -24,8 +25,9 @@ const upToDate = id => {
   }
 };
 
-export async function bake() {
-  const ids = IDS.filter(id => !upToDate(id));
+/** Sculpts the fighters that changed, or only those in the list. */
+export async function bake(only = IDS) {
+  const ids = only.filter(id => !upToDate(id));
   if (!ids.length) return;
   console.log(`Sculpting ${ids.join(' and ')}. This only happens after a change to the models.`);
   mkdirSync(out, { recursive: true });
@@ -61,4 +63,4 @@ export async function bake() {
 
 if (!isMainThread) {
   parentPort.on('message', async job => parentPort.postMessage({ ...job, mesh: (await load(job.id)).pieces[job.part][job.i]() }));
-} else if (process.argv[1] === fileURLToPath(import.meta.url)) await bake();
+} else if (process.argv[1] === fileURLToPath(import.meta.url)) await bake(process.argv.length > 2 ? process.argv.slice(2) : IDS);

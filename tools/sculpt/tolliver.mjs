@@ -1,6 +1,7 @@
 // Tolliver, the saint: a bearded monk in a folded habit and engraved bronze gauntlets.
-import { ball, chain, clamp, hoop, mix, mixColor, noise, noise2, rod, Sculpture, sheet, slab, smooth } from './engine.mjs';
-import { rope } from './parts.mjs';
+import { ball, chain, clamp, hoop, join, mix, mixColor, noise, noise2, rod, Sculpture, sheet, slab, smooth } from './engine.mjs';
+import { beardLine, comb, human, longBeard, scalpLine, whiskers } from './head.mjs';
+import { rope, WRIST } from './parts.mjs';
 import { LINKS, REST } from './rest.mjs';
 
 const fold = (x, y, z, a, b) => Math.abs(noise2(x * a + 4, y * b, z * a) - 0.5) * 2;
@@ -80,89 +81,43 @@ function body() {
   return s.mesh(0.6, LINKS);
 }
 
-function head() {
-  const s = new Sculpture({ head: REST.head }), both = fn => [-1, 1].forEach(fn), a = (shape, style = skin, k = 0.8) => s.add('head', shape, style, k);
-  const skin = {
-    color: (x, y, z) => {
-      const flush = smooth(3.2, 0.8, Math.hypot(x - 6, y + 1, Math.abs(z) - 2.6)) * 0.12 + smooth(1.6, 0.4, Math.hypot(x - 7.8, y + 0.9, z)) * 0.08;
-      const c = mixColor([0.86, 0.62, 0.46], [0.75, 0.5, 0.36], noise2(x * 0.5, y * 0.5, z * 0.5));
-      return mixColor(c, [0.76, 0.32, 0.23], clamp(flush));
-    },
-    bump: (x, y, z) => (noise2(x * 1.4, y * 1.4, z * 1.4) - 0.5) * 0.08 - 0.13 * smooth(0.16, 0.05, Math.abs(Math.sin(y * 2.5 + Math.cos(z * 0.9) * 0.5)) * 0.4) * smooth(4, 4.6, y) * smooth(7, 6.2, y) * smooth(2, 4, x),
-    rough: 0.55, kind: 1,
-  };
-  // Hair runs along y for the beard, and around the head for the tonsure.
-  const strands = (x, y, z, k) => noise(x * k, y * 0.45, z * k) * 0.6 + noise(x * k * 2.1, y * 0.7, z * k * 2.1) * 0.4;
-  const hair = {
-    color: (x, y, z) => mixColor([0.13, 0.06, 0.03], [0.47, 0.27, 0.13], strands(x, y, z, 1.7)).map((c, i) => mix(c, [0.62, 0.55, 0.47][i], smooth(0.6, 0.85, strands(x + 9, y, z, 1.3)) * 0.45)),
-    bump: (x, y, z) => (strands(x, y, z, 1.7) - 0.45) * 0.95,
-    rough: 0.75, kind: 4,
-  };
-  const eye = {
-    color: (x, y, z) => {
-      const d = Math.hypot(y - 0.85, Math.abs(z) - 2.32 + (x - 6) * 0.05);
-      const iris = mixColor([0.16, 0.34, 0.46], [0.4, 0.62, 0.68], smooth(0.2, 0.5, d));
-      return d < 0.22 ? [0.01, 0.01, 0.015] : d < 0.56 ? iris : mixColor([0.1, 0.1, 0.1], [0.9, 0.87, 0.82], smooth(0.56, 0.68, d));
-    },
-    rough: 0.08, shade: 0.25,
-  };
-  const lid = { ...skin, color: [0.77, 0.52, 0.38] }, lips = { color: [0.55, 0.24, 0.19], rough: 0.45, kind: 1 };
-
-  a(ball([-0.9, 1.9, 0], [6.1, 6.1, 5.2]));
-  a(ball([2.1, -1.5, 0], [4.3, 5.6, 4.3]), skin, 1.6);
-  a(rod([-1.2, -4, 0], [-0.8, -12, 0], 3.9, 4), skin, 1.5);
-  both(q => {
-    a(rod([5.1, 2.5, q * 0.9], [4.1, 2.7, q * 4], 0.95, 0.85), skin, 0.9);
-    a(ball([4.3, -1.3, q * 3.1], [1.6, 1.5, 1.6]), skin, 1);
-    s.cut('head', ball([6, 0.85, q * 2.35], [1.35, 1.05, 1.5]), 0.6);
-    a(ball([4.65, 0.85, q * 2.32], [1.25, 1.15, 1.25]), eye, 0.06);
-    a(chain([-1, -0.4, 0.3, 1].map(t => [5.85 - Math.abs(t) * 0.35 - (t > 0 ? t * 0.35 : 0), 1.6 - t * t * 0.3, q * (2.35 + t * 1.3), 0.24])), lid, 0.3);
-    a(chain([-1, 0, 1].map(t => [5.65 - t * t * 0.4, -0.02 + t * t * 0.25, q * (2.35 + t * 1.2), 0.2])), lid, 0.35);
-    a(chain([[6, 3, q * 0.9, 0.5], [5.7, 3.7, q * 2.4, 0.62], [4.5, 3.3, q * 4.1, 0.4]]), hair, 0.25);
-    a(ball([-0.7, 0.1, q * 5.1], [1.5, 2.2, 0.75]), skin, 0.5);
-    a(chain([[0.2, -1.3, q * 5.2, 0.35], [-1.6, -0.9, q * 6, 0.35], [-2.1, 1, q * 6.2, 0.42], [-1, 2.2, q * 5.9, 0.42], [0.1, 1.4, q * 5.3, 0.35]]), skin, 0.25);
-    s.cut('head', ball([-0.6, 0.3, q * 6], [0.75, 1.25, 0.55]), 0.35);
-    a(ball([7, -1.1, q * 0.85], [0.8, 0.65, 0.62]), skin, 0.45);
-    s.cut('head', ball([7.3, -1.75, q * 0.6], [0.45, 0.35, 0.3]), 0.2);
-    a(chain([[6.6, -2.5, q * 0.35, 0.72], [6.2, -3.1, q * 1.9, 0.72], [4.9, -4.9, q * 3.1, 0.6]]), hair, 0.45);
-  });
-  a(chain([[5.5, 2.5, 0, 0.75], [6.5, 0.6, 0, 0.72], [7.5, -0.9, 0, 0.95]]), skin, 0.7);
-  a(rod([6, -3.75, -1.1], [6, -3.75, 1.1], 0.5), lips, 0.3);
-  // Beard: cheeks, chin and a long point.
-  a(chain([[0.6, -1.4, -4.9, 1], [2.3, -4.6, -4.2, 1.7], [4.6, -6.3, -2, 2], [5.2, -6.6, 0, 2.2], [4.6, -6.3, 2, 2], [2.3, -4.6, 4.2, 1.7], [0.6, -1.4, 4.9, 1]]), hair, 1);
-  a(rod([4.8, -7, 0], [5, -12, 0], 2.7, 1.7), hair, 1.4);
-  a(rod([5, -11.5, 0.3], [5.6, -16.4, 0], 1.8, 0.25), hair, 1);
-  both(q => a(rod([4.2, -8, q * 1.6], [4.6, -13.4, q * 1.5], 1.5, 0.3), hair, 0.7));
-  // The tonsure: a thick ring of hair around a bald crown.
-  a(hoop([-1.5, 2.9, 0], 4.75, 1.75, 1.05, 0.98, 0.18), hair, 0.6);
-  a(hoop([-1.9, 0.9, 0], 4.5, 1.4, 1, 0.94, 0.35), hair, 0.8);
-  a(ball([-3.4, -2, 0], [3, 3.6, 3.9]), hair, 0.9);
-  return s.mesh(0.22, null);
-}
+const AUBURN = [[0.12, 0.06, 0.035], [0.42, 0.25, 0.13]], crown = ball([-3.2, 9.6, 0], [6.6, 5.2, 5.9]);
+const { head, hair } = human({
+  age: 0.35, brow: 1.1, frown: 0.3, jaw: 1.05, tone: [[0.84, 0.65, 0.55], [0.76, 0.54, 0.44]],
+  eyes: { color: [0.27, 0.38, 0.44] }, nose: { length: 0.1, width: 1.12, bridge: 0.25, tip: 1.15, out: 0.1 }, lips: { full: 0.9, color: [0.6, 0.35, 0.3] },
+}, {
+  origin: REST.head.origin, rest: REST.head,
+  // The tonsure: a ring of hair around a shaved crown.
+  scalp: { line: scalpLine(-0.5, -4.6), bald: (x, y, z) => -crown(x, y, z), thick: 0.7, edge: 0.45, roots: [0.15, 0.09, 0.06], colors: AUBURN, grey: 0.06, count: 4800, flow: comb({ part: 0.15, crown: [-3, 8, 0] }), length: 2, lift: t => 0.06 + 0.25 * t, steps: 5, width: 0.1, seed: 12 },
+  beard: { line: beardLine(-0.3), thick: 0.45, mass: longBeard(5.5, 2.3), roots: [0.15, 0.085, 0.055], colors: AUBURN, grey: 0.08, count: 4800, flow: whiskers, length: ([x, y]) => (y > -4.4 ? 2.2 : 3.4), lift: t => 0.05 + 0.35 * t, steps: 7, width: 0.11, wave: 0.45, seed: 13, from: [3, -6.5, 0], box: { from: [-0.9, -1, -1], to: [1, 0.7, 1] } },
+  brow: { colors: [[0.12, 0.06, 0.035], [0.34, 0.2, 0.11]], thick: 1.2 },
+});
 
 function gauntlet(b) {
-  const s = new Sculpture(REST), on = 'fore' + b, out = b === 'F' ? -1 : 1, thumb = -out;
-  const a = (shape, style = bronze, k = 0.25) => s.add(on, shape, style, k);
+  const cuff = new Sculpture({ ['fore' + b]: REST['fore' + b] }), s = new Sculpture({ ['hand' + b]: REST['hand' + b] }), thumb = b === 'F' ? 1 : -1;
+  const a = (shape, style = bronze, k = 0.25) => cuff.add('fore' + b, shape, style, k), h = (shape, style = bronze, k = 0.25) => s.add('hand' + b, shape, style, k);
   a(rod([0, 4.2, 0], [0, 12.6, 0], 3.7, 2.55), engraved);
   for (const [y, r, t] of [[4, 3.75, 0.62], [5, 3.6, 0.35], [8.7, 3.1, 0.36], [11, 2.8, 0.36], [12.7, 2.65, 0.55]]) a(hoop([0, y, 0], r, t));
   for (let i = 0; i < 10; i++) {
     const t = (i / 10) * Math.PI * 2;
     a(ball([Math.cos(t) * 3.75, 4, Math.sin(t) * 3.75], 0.5), bronze, 0.15);
   }
+  a(rod([0, 12, 0], [0, WRIST, 0], 2.3, 2.05), leather, 0.4);
+  h(rod([0, WRIST, 0], [0.2, 16, 0], 2.05, 1.8), leather, 0.4);
   // Overlapping plates on the back of the hand, then four curled fingers in rings of bronze.
-  for (let i = 0; i < 3; i++) a(ball([-0.75 - i * 0.12, 14 + i * 1.45, 0], [1.75, 1.35, 2.75 + i * 0.12]), bronze, 0.1);
-  a(slab([0.3, 16, 0], [1.7, 2.7, 2.7], 1), leather, 0.4);
+  for (let i = 0; i < 3; i++) h(ball([-0.75 - i * 0.12, 15.1 + i * 1.1, 0], [1.75, 1.35, 2.75 + i * 0.12]), bronze, 0.1);
+  h(slab([0.3, 16, 0], [1.7, 2.7, 2.7], 1), leather, 0.4);
   for (let i = 0; i < 4; i++) {
     const z = (i - 1.5) * 1.42;
-    a(ball([-1.3, 18.2, z], [0.95, 1, 0.8]), bronze, 0.12);
-    a(rod([-1.2, 18.4, z], [-0.7, 20.5, z], 0.76, 0.74), bronze, 0.08);
-    a(ball([-0.6, 20.6, z], 0.86), bronze, 0.1);
-    a(rod([-0.4, 20.7, z], [1.8, 20.6, z], 0.72, 0.7), bronze, 0.08);
-    a(ball([2, 20.5, z], 0.78), bronze, 0.1);
-    a(rod([2.1, 20.3, z], [2.2, 18.2, z], 0.68, 0.6), bronze, 0.08);
+    h(ball([-1.3, 18.2, z], [0.95, 1, 0.8]), bronze, 0.12);
+    h(rod([-1.2, 18.4, z], [-0.7, 20.5, z], 0.76, 0.74), bronze, 0.08);
+    h(ball([-0.6, 20.6, z], 0.86), bronze, 0.1);
+    h(rod([-0.4, 20.7, z], [1.8, 20.6, z], 0.72, 0.7), bronze, 0.08);
+    h(ball([2, 20.5, z], 0.78), bronze, 0.1);
+    h(rod([2.1, 20.3, z], [2.2, 18.2, z], 0.68, 0.6), bronze, 0.08);
   }
-  a(chain([[0.8, 14.8, thumb * 2.4, 1.05], [2.3, 16.8, thumb * 3, 0.9], [3.2, 18.6, thumb * 1.8, 0.8], [3.5, 19.3, thumb * 0.3, 0.66]]), bronze, 0.3);
-  return s.mesh(0.3, null);
+  h(chain([[0.8, 14.8, thumb * 2.4, 1.05], [2.3, 16.8, thumb * 3, 0.9], [3.2, 18.6, thumb * 1.8, 0.8], [3.5, 19.3, thumb * 0.3, 0.66]]), bronze, 0.3);
+  return join([cuff.mesh(0.3, null), s.mesh(0.3, null)]);
 }
 
 function boot(b) {
@@ -213,5 +168,6 @@ export const rest = REST;
 export const pieces = {
   body: [body],
   detail: [head, () => gauntlet('F'), () => gauntlet('B'), () => boot('F'), () => boot('B'), () => rope(0), () => rope(1), () => rope(2)],
+  hair: [hair],
   cloth: [skirt, () => scapular(true), () => scapular(false)],
 };

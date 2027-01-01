@@ -1,16 +1,11 @@
 // Pieces that several saints share: faces, hair, hands, feet, robes, armour, capes and ropes.
-import { ball, chain, clamp, hoop, mix, mixColor, noise, noise2, rod, Sculpture, sheet, slab, smooth } from './engine.mjs';
+import { ball, chain, clamp, hoop, join, mix, mixColor, noise, noise2, rod, Sculpture, sheet, slab, smooth } from './engine.mjs';
 import { LINKS, REST } from './rest.mjs';
 
+export const WRIST = 14.6;
 const both = fn => [-1, 1].forEach(fn);
 export const SIDES = ['F', 'B'];
 export const sign = b => (b === 'F' ? -1 : 1);
-
-/** Turns a shape around the y axis. */
-export const turned = (shape, angle) => {
-  const c = Math.cos(angle), s = Math.sin(angle), [x, y, z] = shape.center;
-  return Object.assign((px, py, pz) => shape(px * c - pz * s, py, px * s + pz * c), { center: [x * c + z * s, y, -x * s + z * c], reach: shape.reach });
-};
 
 // Materials
 
@@ -50,76 +45,19 @@ export const skinOf = ([light, dark], age = 0) => ({
 });
 export const FAIR = [[0.9, 0.67, 0.53], [0.8, 0.55, 0.42]], TAN = [[0.84, 0.59, 0.43], [0.72, 0.47, 0.33]], BROWN = [[0.72, 0.48, 0.34], [0.58, 0.36, 0.25]];
 
-// Heads. The head's frame has the eyes near y = 1, the top of the skull at 8 and the chin at -9.
-
-/** Skull, neck, eyes, nose, mouth and ears. soft makes the brow and jaw lighter. */
-export function face(s, { skin, soft = 0, eyes = [0.3, 0.22, 0.14], brows = null, nose = 1, lips = [0.6, 0.3, 0.25], smile = 0, ears = true, neck = 3.9, gaunt = 0 }) {
-  const a = (shape, style = skin, k = 0.8) => s.add('head', shape, style, k);
-  const dim = c => (typeof c === 'function' ? c(0, 0, 0) : c).map((v, i) => v * [0.9, 0.84, 0.8][i]), lid = { ...skin, color: dim(skin.color), bump: null };
-  const eye = {
-    color: (x, y, z) => {
-      const d = Math.hypot(y - 0.85, Math.abs(z) - 2.32 + (x - 6) * 0.05);
-      const iris = mixColor(eyes.map(c => c * 0.5), eyes.map(c => Math.min(1, c * 1.5)), smooth(0.2, 0.5, d));
-      return d < 0.22 ? [0.01, 0.01, 0.015] : d < 0.6 ? iris : mixColor([0.1, 0.1, 0.1], [0.9, 0.87, 0.82], smooth(0.6, 0.7, d));
-    },
-    rough: 0.08, shade: 0.25,
-  };
-  const r = 1 - soft * 0.35;
-  a(ball([-0.9, 1.9, 0], [6.1, 6.1, 5.2]));
-  a(ball([2.1, -1.5, 0], [4.3, 5.6, 4.3 - soft * 0.35]), skin, 1.6);
-  a(rod([-1.2, -4, 0], [-0.8, -13, 0], neck, neck + 0.1), skin, 1.5);
-  a(ball([4.9 - soft * 0.2, -6.4, 0], [1.7, 1.5, 2 - soft * 0.4]), skin, 1.2);
-  both(q => {
-    a(rod([5.1, 2.5, q * 0.9], [4.1, 2.7, q * 4], 0.95 * r, 0.85 * r), skin, 0.9);
-    a(ball([4.3, -1.3 + gaunt * 0.3, q * 3.1], [1.6, 1.5 - gaunt * 0.3, 1.6]), skin, 1);
-    if (gaunt) s.cut('head', ball([5.2, -4, q * 4.6], [2, 2.1, 1.3]), 1.6);
-    s.cut('head', ball([6, 0.85, q * 2.35], [1.35, 1.05 + soft * 0.1, 1.5]), 0.6);
-    a(ball([4.65, 0.85, q * 2.32], [1.25, 1.15 + soft * 0.08, 1.25]), eye, 0.06);
-    a(chain([-1, -0.4, 0.3, 1].map(t => [5.85 - Math.abs(t) * 0.35 - (t > 0 ? t * 0.35 : 0), 1.62 + soft * 0.08 - t * t * 0.3, q * (2.35 + t * 1.3), 0.24 - soft * 0.05])), soft ? { ...lid, color: [0.2, 0.12, 0.09] } : lid, 0.25);
-    a(chain([-1, 0, 1].map(t => [5.65 - t * t * 0.4, -0.04 + t * t * 0.25, q * (2.35 + t * 1.2), 0.2])), lid, 0.35);
-    // A smile lifts the inner ends of the brows.
-    if (brows) a(chain([[6, 2.9 + Math.max(0, smile) * 1.1, q * 0.9, 0.42 * r], [5.7, 3.5 + soft * 0.3, q * 2.4, 0.48 * r], [4.5, 3.2, q * 4.1, 0.28 * r]]), brows, 0.22);
-    if (ears) {
-      a(ball([-0.7, 0.1, q * 5.1], [1.5, 2.2, 0.75]), skin, 0.5);
-      a(chain([[0.2, -1.3, q * 5.2, 0.35], [-1.6, -0.9, q * 6, 0.35], [-2.1, 1, q * 6.2, 0.42], [-1, 2.2, q * 5.9, 0.42], [0.1, 1.4, q * 5.3, 0.35]]), skin, 0.25);
-      s.cut('head', ball([-0.6, 0.3, q * 6], [0.75, 1.25, 0.55]), 0.35);
-    }
-    a(ball([6.9, -1.1, q * 0.75 * nose], [0.72, 0.58, 0.55]), skin, 0.45);
-    s.cut('head', ball([7.1, -1.7, q * 0.55], [0.42, 0.32, 0.27]), 0.2);
-  });
-  a(chain([[5.5, 2.5, 0, 0.72 * r], [6.3 + nose * 0.15, 0.6, 0, 0.66 * r], [6.7 + nose * 0.7, -0.95, 0, 0.72 + nose * 0.15]]), skin, 0.7);
-  const mouth = (y, size, x) => chain([-1, -0.5, 0, 0.5, 1].map(t => [6.2 + x - t * t * 1.1, y + smile * t * t, t * 1.75, size * (1 - t * t * 0.5)]));
-  a(mouth(-3.35, 0.42, 0.05), { color: lips, rough: 0.45, kind: 1 }, 0.28);
-  a(mouth(-4.05, 0.5, 0), { color: lips, rough: 0.42, kind: 1 }, 0.28);
-}
-
-/** A beard from the ears to the chin and a moustache. length adds a long point. */
-export function beard(s, style, { length = 0, size = 1 } = {}) {
-  const a = (shape, k) => s.add('head', shape, style, k);
-  a(chain([[0.6, -1.4, -4.7, 0.8 * size], [2.3, -4.6, -4.1, 1.35 * size], [4.5, -6.4, -2, 1.7 * size], [5.1, -6.8, 0, 1.9 * size], [4.5, -6.4, 2, 1.7 * size], [2.3, -4.6, 4.1, 1.35 * size], [0.6, -1.4, 4.7, 0.8 * size]]), 0.9);
-  both(q => a(chain([[6.55, -2.5, q * 0.35, 0.55 * size], [6.2, -3, q * 1.9, 0.55 * size], [4.9, -4.9, q * 3, 0.5 * size]]), 0.4));
-  if (!length) return;
-  a(rod([4.7, -7, 0], [5, -7 - length * 0.6, 0], 2.6, 1.9), 1.4);
-  a(rod([4.9, -7 - length * 0.5, 0.3], [5.5, -7 - length, 0], 2, 0.3), 1);
-  both(q => a(rod([4.2, -8, q * 1.6], [4.5, -7 - length * 0.75, q * 1.6], 1.5, 0.35), 0.7));
-}
-
-/** Hair close to the skull, from the forehead line to the neck. */
-export function shortHair(s, style, { line = 5.4, thick = 0.5, back = -3 } = {}) {
-  const shell = ball([-1.5, 2.2, 0], [6 + thick, 6.1 + thick, 5.2 + thick]), h = line;
-  s.add('head', Object.assign((x, y, z) => Math.max(shell(x, y, z), (h - y) * 0.7 + (x - 1.2) * 0.75 - Math.max(0, Math.abs(z) - 3.4) * 0.3, back - y), { center: shell.center, reach: shell.reach }), style, 0.5);
-}
-
 // Hands and feet
 
 /**
- * A hand on the end of a forearm. shape is 'open' or 'fist'. turn rotates it around the forearm.
- * bare is how far up the forearm the skin goes, and nails gives the fingertips another color.
+ * A hand on its own bone, and the skin of the forearm from bare to the wrist. Both are round at the wrist, so the hand can
+ * turn any way. The palm faces +x, the fingers point along +y, and the thumb is on the side of thumb * z.
+ * shape is 'open', 'fist', or 'grip' for a hand closed around a handle that runs along z through GRIP.
  */
-export function hand(b, { style, shape = 'open', turn = 0, bare = 4, size = 1, extra = null, wrist = 1.75 }) {
-  const s = new Sculpture(REST), on = 'fore' + b, thumb = -sign(b);
-  const a = (shp, k = 0.35, st = style) => s.add(on, turned(shp, turn), st, k);
-  s.add(on, rod([0, bare, 0], [0, 14.6, 0], 2.5 * size + 0.2, wrist * size), style, 0.6);
+export function hand(b, { style, shape = 'open', bare = 4, size = 1, extra = null, wrist = 1.75 }) {
+  const s = new Sculpture({ ['hand' + b]: REST['hand' + b] }), on = 'hand' + b, thumb = -sign(b);
+  const fit = shp => (size === 1 ? shp : Object.assign((x, y, z) => shp(x / size, WRIST + (y - WRIST) / size, z / size) * size, { center: [shp.center[0] * size, WRIST + (shp.center[1] - WRIST) * size, shp.center[2] * size], reach: shp.reach * size }));
+  const a = (shp, k = 0.35, st = style) => s.add(on, fit(shp), st, k);
+  const arm = new Sculpture({ ['fore' + b]: REST['fore' + b] }).add('fore' + b, rod([0, bare, 0], [0, WRIST, 0], 2.5 * size + 0.2, wrist * size), style, 0.6);
+  a(ball([0, WRIST, 0], wrist), 0.6);
   if (shape === 'fist') {
     a(slab([0.3, 16.4, 0], [1.65, 2.7, 2.7], 1.1), 0.6);
     for (let i = 0; i < 4; i++) {
@@ -128,7 +66,18 @@ export function hand(b, { style, shape = 'open', turn = 0, bare = 4, size = 1, e
       a(ball([-1.2, 18, z], 0.92), 0.25);
     }
     a(chain([[0.8, 14.8, thumb * 2.3, 1], [2.3, 16.8, thumb * 2.9, 0.88], [3.1, 18.5, thumb * 1.7, 0.78], [3.3, 19.2, thumb * 0.2, 0.62]]), 0.3);
+  } else if (shape === 'grip') {
+    a(rod([0, WRIST, 0], [-0.1, 16, 0], wrist, 1.5), 0.6);
+    a(slab([-0.35, 16.6, 0], [1.15, 2.5, 2.75], 0.95), 0.7);
+    a(ball([0.7, 15.6, thumb * 1.9], [1.15, 1.7, 1.2]), 0.5);
+    for (let i = 0; i < 4; i++) {
+      const z = (i - 1.5) * 1.38;
+      a(chain([[-0.95, 18.3, z, 0.84], [-0.35, 20.5, z, 0.78], [1.9, 21, z, 0.74], [3.35, 19.6, z, 0.7], [3.1, 17.9, z, 0.62]]), 0.1);
+      a(ball([-1, 18.4, z], 0.9), 0.25);
+    }
+    a(chain([[0.7, 15, thumb * 2.3, 1], [2.3, 15.9, thumb * 2.9, 0.86], [3.6, 17.3, thumb * 2.1, 0.76], [4.25, 18.7, thumb * 0.9, 0.62]]), 0.3);
   } else {
+    a(rod([0, WRIST, 0], [0, 16, 0], wrist, 1.45), 0.6);
     a(ball([0, 16.9, 0], [1.3, 3, 2.75]), 0.8);
     for (let i = 0; i < 4; i++) {
       const z = (i - 1.5) * 1.34, l = [0.84, 1, 0.94, 0.74][thumb > 0 ? 3 - i : i], w = z * 1.12;
@@ -139,7 +88,7 @@ export function hand(b, { style, shape = 'open', turn = 0, bare = 4, size = 1, e
     a(chain([[0.2, 15, thumb * 1.9, 0.95], [0.9, 17.2, thumb * 3.5, 0.8], [1.1, 19.4, thumb * 4, 0.58]]), 0.6);
   }
   extra?.(s, on, a);
-  return s.mesh(0.3, null);
+  return join([s.mesh(0.3, null), arm.mesh(0.45, null)]);
 }
 
 /** A bare foot in a strapped sandal. */

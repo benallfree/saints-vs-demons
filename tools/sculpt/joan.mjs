@@ -1,9 +1,10 @@
 // Joan of Arc: silver plate armour, blue tabard with a gold lily, short cape, headband, sword and banner.
 import { ball, chain, clamp, hoop, mix, mixColor, noise, noise2, rod, Sculpture, sheet, smooth } from './engine.mjs';
-import { cape, CAPE_REST, cuirass, face, FAIR, fleur, gold, GOLD, hair, hand, leather, panel, plates, PROP_REST, shortHair, SIDES, skinOf, steel, sword, wood } from './parts.mjs';
+import { cape, CAPE_REST, cuirass, fleur, gold, GOLD, hand, leather, panel, plates, PROP_REST, SIDES, steel, sword, wood } from './parts.mjs';
+import { comb, hang, human, mane, scalpLine } from './head.mjs';
 import { LINKS, REST } from './rest.mjs';
 
-const BLUE = [0.09, 0.2, 0.55], WHITE = [0.9, 0.89, 0.86], skin = skinOf(FAIR), brown = hair([0.15, 0.08, 0.05], [0.4, 0.23, 0.13]);
+const BLUE = [0.09, 0.2, 0.55], WHITE = [0.9, 0.89, 0.86];
 
 function body() {
   const s = new Sculpture(REST);
@@ -14,20 +15,20 @@ function body() {
   return s.mesh(0.48, LINKS);
 }
 
-function head() {
-  const s = new Sculpture({ head: REST.head });
-  face(s, { skin, soft: 1, brows: brown, eyes: [0.3, 0.2, 0.11], nose: 0.7, lips: [0.72, 0.34, 0.32], neck: 3, ears: false });
-  shortHair(s, brown, { line: 4.6, thick: 1.1, back: -4 });
-  // A bob that hangs to the jaw, with locks beside the face.
-  for (let i = 0; i < 13; i++) {
-    const a = 1.15 + (i / 12) * (Math.PI * 2 - 2.3), x = Math.cos(a) * 6.3 - 1.4, z = Math.sin(a) * 5.9, n = noise(i * 2.3, 1, 1);
-    s.add('head', chain([[x * 0.9, 4.5, z * 0.9, 1.7], [x * 1.06, 0, z * 1.05, 1.75], [x * 1.05, -4 - n * 2, z * 1.06, 1.3], [x * 0.95 + 0.5, -6.5 - n * 2, z * 0.98, 0.2]]), brown, 0.5);
-  }
-  for (let i = 0; i < 5; i++) s.add('head', chain([[2.6, 7.4, (i - 2) * 1.6, 1.1], [5, 6, (i - 2) * 1.9, 0.85], [5.7, 4.1, (i - 2) * 2.1 + 0.4, 0.15]]), brown, 0.4);
-  s.add('head', hoop([-1, 4.6, 0], 6.75, 0.5, 1.03, 0.94, -0.06), gold, 0.15);
-  s.add('head', ball([6, 4.3, 0], [0.5, 0.8, 0.8]), { color: [0.1, 0.25, 0.8], rough: 0.05 }, 0.1);
-  return s.mesh(0.22, null);
-}
+const { head, hair } = human({
+  width: 0.95, jaw: 0.78, chin: 0.4, soft: 1, cheekbones: 1.1, brow: 0.05, brows: 0.18, neck: 3.25, throat: 0, frown: 0.3, blush: 0.9, tone: [[0.89, 0.72, 0.64], [0.83, 0.62, 0.54]],
+  eyes: { open: 1.3, tilt: 0.1, color: [0.3, 0.19, 0.11] }, nose: { length: -0.15, width: 0.8, bridge: -0.15, tip: 0.84, out: -0.25 }, lips: { full: 1.2, width: 0.9, color: [0.74, 0.4, 0.38] }, ears: false,
+}, {
+  origin: REST.head.origin, rest: REST.head, lash: 1.35,
+  // A bob to the jaw, with a fringe.
+  scalp: { line: scalpLine(-0.2, -5), thick: 0.75, mass: mane(-6.3, { front: y => mix(0.9, 2.1, smooth(-5, 2, y)), wide: 5.9, deep: 7.3, flare: 0.35 }), roots: [0.11, 0.065, 0.045], colors: [[0.1, 0.055, 0.035], [0.36, 0.21, 0.13]], count: 5200,
+    flow: hang(), length: ([x, y, z]) => (x > 2.5 && Math.abs(z) < 4 ? 2.7 : x > -0.8 && Math.abs(z) < 3.6 ? 5.5 : Math.max(2.5, y + 7.3)), lift: t => 0.06 + 0.3 * t, steps: 8, width: 0.13, wave: 0.25, seed: 5, stop: ([x, y, z], k) => x > 2.3 && Math.abs(z) < 5.2 && y < 1.9 + k * 1.3 + Math.abs(z) * 0.12 },
+  brow: { colors: [[0.12, 0.07, 0.05], [0.3, 0.18, 0.12]], thick: 0.6, count: 120 },
+  extra: s => {
+    s.add('head', hoop([-1, 4.7, 0], 7.5, 0.3, 1.0, 0.86, -0.06), gold, 0.1);
+    s.add('head', ball([6.45, 4.25, 0], [0.4, 0.62, 0.62]), { color: [0.1, 0.25, 0.8], rough: 0.05 }, 0.08);
+  },
+});
 
 const gauntlet = { color: steel.color, bump: steel.bump, rough: 0.3, metal: 0.9, kind: 3 };
 /** A plated foot, pointed at the toe. */
@@ -75,7 +76,8 @@ const tabard = (z, v) => {
 export const rest = { ...REST, ...CAPE_REST, sword: PROP_REST.sword, staff: PROP_REST.staff, ...FLAG_REST };
 export const pieces = {
   body: [body],
-  detail: [head, ...SIDES.flatMap(b => [() => hand(b, { style: gauntlet, shape: 'fist', turn: Math.PI / 2, bare: 12, wrist: 1.9 }), () => sabaton(b)]), () => sword({ length: 41, blade: { ...steel, color: [0.86, 0.9, 0.96], rough: 0.16 }, grip: leather }), pole],
+  detail: [head, ...SIDES.flatMap(b => [() => hand(b, { style: gauntlet, shape: 'grip', bare: 12, wrist: 1.9 }), () => sabaton(b)]), () => sword({ length: 41, blade: { ...steel, color: [0.86, 0.9, 0.96], rough: 0.16 }, grip: leather }), pole],
+  hair: [hair],
   cloth: [() => panel({ color: tabard, length: 25, width: 5.6, out: 7.6 }), () => panel({ color: tabard, length: 22, width: 5.6, out: 7.4, front: false }),
     () => cape({ length: 40, width: 8.2, spread: 3.5, color: (z, v) => (v > 0.95 || Math.abs(z) > 0.95 ? GOLD : BLUE) }), banner],
 };

@@ -1,5 +1,6 @@
 // Skarn, the demon: a muscular horned body with claws, hooves and glowing cracks.
-import { ball, chain, clamp, hoop, mix, mixColor, noise, noise2, rod, Sculpture, sheet, slab, smooth } from './engine.mjs';
+import { ball, chain, clamp, hoop, join, mix, mixColor, noise, noise2, rod, Sculpture, sheet, slab, smooth } from './engine.mjs';
+import { addHead, FACE, person } from './head.mjs';
 import { LINKS, REST, TAIL, TAIL_REST, TAIL_STEP } from './rest.mjs';
 
 const RED = [0.66, 0.1, 0.075], DEEP = [0.3, 0.035, 0.045], DARK = [0.1, 0.03, 0.04], PALE = [0.78, 0.24, 0.13];
@@ -51,11 +52,11 @@ function body() {
     for (let i = 0; i < 4; i++) s.add('torso', ball([5.3 - i * 0.12, 12.4 - i * 3.5, q * 2.05], [1.35, 1.75, 1.95]), torso, 0.55);
     s.add('torso', ball([2.7, 5.4, q * 5.3], [2.9, 5.2, 2.1]), torso, 0.9);
     for (let i = 0; i < 4; i++) s.add('torso', rod([4.4 - i * 0.35, 14 - i * 2.5, q * 5.6], [1.6, 15.6 - i * 2.4, q * 8.3], 0.85, 1.05), torso, 0.7);
-    s.add('torso', rod([2.6, 32, q * 2.9], [4, 25.2, q * 1], 1.15, 0.9), torso, 0.8);
+    s.add('torso', rod([0.6, 30.5, q * 3], [4, 25.2, q * 1], 1.1, 0.9), torso, 0.8);
     s.add('torso', rod([3.2, 24.6, q * 1], [1.4, 24.8, q * 8.6], 0.95, 1.05), torso, 0.9);
     s.add('skirt', ball([-3.5, -3.6, q * 3.6], [3.9, 4.6, 3.9]), plain, 1.3);
   });
-  s.add('torso', rod([-0.6, 22, 0], [0.4, 33, 0], 4.9, 4.1), torso, 2);
+  s.add('torso', rod([-0.6, 22, 0], [-0.6, 29.5, 0], 4.9, 4), torso, 2);
   s.cut('torso', rod([-8.3, 4, 0], [-8.2, 22, 0], 1.4, 1.2), 1.5);
   s.cut('torso', ball([6.7, 3.4, 0], 0.55), 0.5);
   for (let i = 0; i < 6; i++) s.add('torso', rod([-5.6 - Math.sin(i * 0.6) * 0.8, 26 - i * 4, 0], [-10.4 - Math.sin(i * 0.6) * 1.6, 28 - i * 4.3, 0], 1.15, 0.12), horn, 0.5);
@@ -97,59 +98,54 @@ function body() {
   return s.mesh(0.6, LINKS);
 }
 
+// His skull is a person's, with heavier bones, and the same anatomy under the scales.
+const FACE_OF = person({
+  width: 1.04, jaw: 1.22, chin: 2, cheekbones: 1.9, brow: 2.6, neck: 4.9, gaunt: 1, age: 0.9, frown: 1, ears: false,
+  nose: { length: -0.3, width: 1.35, bridge: 0.35, tip: 0.95, out: -0.15 }, eyes: { open: 1.05, tilt: 0.24, color: [1, 0.66, 0.1] }, lips: { full: 0.75, width: 1.25 }, smile: -0.5,
+});
 function head() {
-  const s = new Sculpture({ head: REST.head });
-  const both = fn => [-1, 1].forEach(fn);
-  const face = skin((y) => smooth(-3, -9, y) * 0.35, (x, y) => smooth(2.5, 6.5, y) * 0.8);
-  const lip = { ...skin(() => 0.55), rough: 0.4 }, gum = { color: [0.13, 0.015, 0.02], rough: 0.35 };
-  const eye = { color: (x, y, z) => mixColor([1, 0.86, 0.3], [0.1, 0, 0], smooth(0.42, 0.22, Math.abs(Math.abs(z) - 2.55 + (x - 6) * 0.1))), glow: (x, y, z) => smooth(0.2, 0.5, Math.abs(Math.abs(z) - 2.55 + (x - 6) * 0.1)), rough: 0.15 };
-  const a = (shape, style = face, k = 0.8) => s.add('head', shape, style, k);
-
-  a(ball([-0.9, 1.3, 0], [6.3, 6.1, 5.4]));
-  a(ball([2.3, -1.6, 0], [4.3, 5.2, 4.3]), face, 1.6);
-  a(rod([-1.5, -4, 0], [-1, -12, 0], 4.3, 4.4), face, 1.5);
-  both(q => {
-    a(rod([5.6, 2.1, q * 0.7], [4.2, 4.3, q * 4.5], 1.15, 1.05), face, 0.7);
-    a(rod([5.9, 3.6, q * 0.9], [4.3, 5.6, q * 3.6], 0.5, 0.45), face, 0.5);
-    a(rod([5, -1.1, q * 2.7], [2.2, 0.4, q * 5], 1.35, 1.05), face, 0.9);
-    a(rod([5.3, -2.2, q * 2.2], [4.2, -5.2, q * 3.5], 0.65, 0.7), face, 0.7);
-    a(rod([0.2, -2.6, q * 4.7], [4.9, -7.4, q * 1.8], 1.5, 1.35), face, 1.2);
-    s.cut('head', ball([6.1, 1, q * 2.5], [1.5, 1.05, 1.45]), 0.5);
-    a(ball([5.15, 1, q * 2.55], [1.15, 0.95, 1.2]), eye, 0.12);
-    a(rod([6.2, 1.9, q * 1.4], [5.3, 1.9, q * 3.7], 0.36, 0.4), lip, 0.25);
-    a(rod([6, 0.1, q * 1.5], [5.1, 0.2, q * 3.5], 0.3, 0.32), lip, 0.3);
-    a(chain([[-0.6, 0.4, q * 4.9, 1.5], [-1.8, 2.2, q * 7.2, 1.15], [-3.4, 4.6, q * 9.6, 0.6], [-4.4, 6.2, q * 11, 0.1]]), face, 0.7);
-    s.cut('head', rod([0.3, 1, q * 6], [-2.4, 3.9, q * 9], 0.75, 0.25), 0.5);
-    a(ball([1, 5, q * 3.9], [2.7, 1.7, 2.6]), face, 0.9);
-    a(chain([[1, 4.8, q * 4.2, 2.3], [0.9, 7.2, q * 7, 2.15], [1.7, 10.4, q * 9, 1.85], [3.4, 13.7, q * 9.9, 1.5], [5.9, 16.3, q * 9.6, 1.05], [8.7, 17.9, q * 8.6, 0.6], [11, 18.3, q * 7.6, 0.12]]), horn, 0.45);
-    a(rod([5, 4.6, q * 1.8], [7, 7, q * 2.1], 0.7, 0.08), horn, 0.4);
-    a(rod([3.4, -6.6, q * 3.4], [3.6, -9, q * 4.4], 0.75, 0.08), horn, 0.4);
-  });
-  a(chain([[6, 2.4, 0, 0.85], [7, 0.2, 0, 0.9], [7.3, -1.2, 0, 1.15]]), face, 0.8);
-  both(q => {
-    a(ball([6.9, -1.5, q * 1.05], [0.95, 0.8, 0.75]), face, 0.5);
-    s.cut('head', ball([7.5, -1.9, q * 0.85], [0.6, 0.45, 0.42]), 0.3);
-  });
-  for (let i = 0; i < 3; i++) a(rod([6.3 - i * 0.05, 0.6 + i * 0.7, -1], [6.3 - i * 0.05, 0.6 + i * 0.7, 1], 0.33), face, 0.35);
-  a(ball([5.9, -8, 0], [1.6, 1.5, 1.9]), face, 1);
-  a(rod([6.3, -9, 0], [7.5, -12.5, 0], 0.95, 0.08), horn, 0.5);
-  // The mouth is carved open, then given lips and teeth.
-  s.cut('head', ball([5.6, -4.7, 0], [3, 1.25, 3.1]), 0.5);
-  a(ball([2.9, -4.7, 0], [1.6, 2, 3]), gum, 0.2);
-  for (const [y, lift] of [[-3.4, 0.9], [-6, -0.9]]) a(chain([-1, -0.5, 0, 0.5, 1].map(t => [6.9 - t * t * 2.5, y - lift * t * t * 0.9, t * 3.3, 0.5])), lip, 0.35);
-  for (let i = -3; i <= 3; i++) {
-    const t = i / 3.4, x = 6.5 - t * t * 2.3, fang = Math.abs(i) === 2;
-    a(rod([x, -3.5 - t * t * 0.7, t * 2.9], [x + 0.15, (fang ? -6.3 : -4.9) - t * t * 0.5, t * 2.8], fang ? 0.48 : 0.4, 0.07), tooth, 0.08);
-    if (i % 2) a(rod([x - 0.3, -6 + t * t * 0.7, t * 2.7], [x - 0.1, -4.7 + t * t * 0.4, t * 2.7], 0.37, 0.07), tooth, 0.08);
+  const s = new Sculpture({ head: REST.head }), both = fn => [-1, 1].forEach(fn), near = (x, y, z, c, r) => Math.exp(-(((x - c[0]) ** 2 + (y - c[1]) ** 2 + (Math.abs(z) - c[2]) ** 2) / (r * r)));
+  const hide = skin(y => smooth(-3, -9, y) * 0.3, (x, y) => smooth(3.4, 6.5, y) * 0.8);
+  const face = {
+    ...hide,
+    color: (x, y, z) => {
+      const dark = clamp(0.95 * near(x, y, z, [5, 0, 2.3], 1.5) + 0.8 * near(x, y, z, [6.2, -5, 0.8], 1.5) + 0.6 * near(x, y, z, [4, -3.9, 3.6], 1.5) + 0.5 * near(x, y, z, [7.2, -3, 0.4], 0.8));
+      return mixColor(hide.color(x, y, z), [0.13, 0.02, 0.03], dark);
+    },
+    bump: (x, y, z) => (noise2(x * 1.3, y * 1.3, z * 1.3) - 0.5) * 0.16,
+  };
+  const gum = { color: [0.16, 0.015, 0.02], rough: 0.3 }, a = (shape, style = face, k = 0.6) => s.add('head', shape, style, k);
+  addHead(s, FACE_OF, face);
+  // The mouth is open, with the corners pulled back.
+  s.cut('head', Object.assign((x, y, z) => {
+    const t = Math.abs(z) / 2.75, mid = -5.0 + 0.5 * t * t, high = 0.72 * Math.max(0, 1 - t * t) ** 0.6;
+    return x < 2.6 ? 2 : Math.max(Math.abs(y - mid) - high, (t - 1) * 2);
+  }, { center: [5, -5, 0], reach: 3.4 }), 0.18);
+  a(ball([3.3, -5, 0], [1.9, 1.8, 2.5]), gum, 0.15);
+  for (let i = -4; i <= 4; i++) {
+    const t = i / 4.4, x = 5.75 - t * t * 1.55, z = t * 2.5, rise = 0.5 * t * t, fang = Math.abs(i) === 2;
+    a(rod([x - 0.1, -4.15 + rise * 0.5, z], [x + (fang ? 0.3 : 0.08), (fang ? -6.15 : -4.95) + rise, z], fang ? 0.36 : 0.3, fang ? 0.05 : 0.14), tooth, 0.05);
+    if (Math.abs(i) < 4) a(rod([x - 0.35, -6 + rise, z + 0.28], [x - 0.15, Math.abs(i) === 3 ? -4.1 : -5.2, z + 0.28], 0.27, 0.06), tooth, 0.05);
   }
-  return s.mesh(0.26, null);
+  both(q => {
+    // Pointed ears that lie back, horns from the temples, and a row of spikes on the brow and the jaw.
+    a(chain([[-1.1, -0.6, q * 4.9, 1.15], [-2.2, 0.9, q * 6.3, 1.0], [-3.9, 3.0, q * 7.9, 0.6], [-5.3, 4.9, q * 9, 0.1]]), face, 0.5);
+    s.cut('head', rod([0.0, -0.4, q * 5.9], [-3.1, 2.7, q * 8.3], 0.62, 0.16), 0.35);
+    a(ball([0.8, 4.6, q * 3.8], [2.5, 1.7, 2.4]), face, 0.9);
+    a(chain([[0.8, 4.6, q * 4, 2.1], [0.7, 7, q * 6.6, 2.0], [1.5, 10.2, q * 8.6, 1.75], [3.2, 13.5, q * 9.5, 1.42], [5.7, 16.1, q * 9.2, 1.0], [8.5, 17.7, q * 8.2, 0.56], [10.8, 18.1, q * 7.2, 0.1]]), horn, 0.4);
+    a(chain([[4.9, 2.9, q * 1.7, 0.75], [5.9, 4.4, q * 2, 0.45], [6.2, 6.2, q * 2.2, 0.05]]), horn, 0.2);
+    a(chain([[3.9, 2.8, q * 3.5, 0.65], [4.5, 4.1, q * 4.1, 0.38], [4.4, 5.6, q * 4.5, 0.05]]), horn, 0.2);
+    for (const [x, y, z, r] of [[3.1, -7.1, 2.9, 0.62], [1.2, -5.8, 4, 0.52], [-0.2, -4.4, 4.7, 0.42]]) a(rod([x, y, q * z], [x - 0.4, y - 1.9 * r * 1.6, q * (z + 1.5 * r * 1.6)], r, 0.05), horn, 0.3);
+  });
+  a(rod([5.6, -8.3, 0], [6.9, -11.6, 0], 0.85, 0.06), horn, 0.45);
+  return s.mesh(0.3, null, 1.5, FACE);
 }
 
-/** A clawed hand, rigid on the forearm. */
+/** A clawed hand on its own bone, with the palm toward +x. */
 function hand(b) {
-  const s = new Sculpture(REST), on = 'fore' + b, side = b === 'F' ? 1 : -1;
+  const s = new Sculpture({ ['hand' + b]: REST['hand' + b] }), on = 'hand' + b, side = b === 'F' ? 1 : -1;
   const dark = skin(() => 0.8, (x, y) => smooth(21, 16, y));
-  s.add(on, rod([0, 11.5, 0], [0, 15, 0], 2.1, 2), dark, 1);
+  s.add(on, rod([0, 14.6, 0], [0, 15.5, 0], 2.1, 2), dark, 1);
   s.add(on, ball([-0.1, 16.8, 0], [1.6, 2.8, 2.6]), dark, 1);
   for (let i = 0; i < 4; i++) {
     const z = (i - 1.5) * 1.35, l = [0.85, 1, 0.95, 0.75][side > 0 ? 3 - i : i], w = z * 1.25;
@@ -160,7 +156,8 @@ function hand(b) {
   }
   s.add(on, chain([[0.5, 15, side * 2, 1.05], [1.6, 17.4, side * 3.4, 0.85], [2.2, 19.2, side * 3, 0.65]]), dark, 0.5);
   s.add(on, chain([[2.2, 19.1, side * 3, 0.6], [2.7, 20.6, side * 2.5, 0.38], [3.3, 21.9, side * 1.7, 0.06]]), claw, 0.15);
-  return s.mesh(0.3, null);
+  const wrist = new Sculpture({ ['fore' + b]: REST['fore' + b] }).add('fore' + b, rod([0, 11.5, 0], [0, 14.6, 0], 2.1, 2.1), dark);
+  return join([s.mesh(0.3, null), wrist.mesh(0.4, null)]);
 }
 
 /** Iron bracers with rivets and spikes. */

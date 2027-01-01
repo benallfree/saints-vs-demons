@@ -12,7 +12,8 @@ for (const [s, side] of [['F', -1], ['B', 1]]) {
   const arm = [0, -0.6, 0.8 * side], leg = [0, -Math.cos(0.17), Math.sin(0.17) * side];
   const shoulder = [0, CHEST, 9.5 * side], pelvis = [0, 43, 5.5 * side];
   REST['arm' + s] = limb(shoulder, arm);
-  REST['fore' + s] = limb(along(shoulder, arm, 15.5), arm);
+  // The hand is written in the forearm's measures, with the wrist at y = 14.6. It turns around the wrist.
+  REST['fore' + s] = REST['hand' + s] = limb(along(shoulder, arm, 15.5), arm);
   REST['thigh' + s] = limb(pelvis, leg);
   REST['shin' + s] = limb(along(pelvis, leg, 21.5), leg);
   REST['foot' + s] = upright(along(pelvis, leg, 43));

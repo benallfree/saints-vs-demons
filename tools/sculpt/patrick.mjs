@@ -1,10 +1,11 @@
 // Saint Patrick: green vestments with gold trim, a mitre, a crosier, a white alb and a long white beard.
 import { ball, chain, clamp, hoop, mix, mixColor, noise, noise2, rod, Sculpture, sheet, smooth } from './engine.mjs';
-import { bareLegs, beard, cloth, face, FAIR, gold, GOLD, gown, hair, hand, PROP_REST, robe, sandal, shamrock, shortHair, SIDES, skinOf, wood } from './parts.mjs';
+import { bareLegs, cloth, FAIR, gold, GOLD, gown, hand, PROP_REST, robe, sandal, shamrock, SIDES, skinOf, wood } from './parts.mjs';
+import { beardLine, comb, human, longBeard, scalpLine, whiskers } from './head.mjs';
 import { LINKS, REST } from './rest.mjs';
 
 const GREEN = [0.06, 0.36, 0.13], WHITE = [0.9, 0.88, 0.82], BLUE = [0.12, 0.24, 0.55], skin = skinOf(FAIR, 0.55);
-const white = (depth = 0.95) => hair([0.62, 0.6, 0.56], [0.96, 0.95, 0.92], 0.5, depth);
+const SNOW = [[0.66, 0.64, 0.61], [0.95, 0.94, 0.91]];
 
 function body() {
   const s = new Sculpture(REST);
@@ -18,13 +19,14 @@ function body() {
   return s.mesh(0.6, LINKS);
 }
 
-function head() {
-  const s = new Sculpture({ head: REST.head });
-  face(s, { skin, brows: white(0.5), eyes: [0.2, 0.34, 0.42], nose: 1.2, gaunt: 0.2 });
-  beard(s, white(1.1), { size: 1.05, length: 8 });
-  shortHair(s, white(), { line: 3, thick: 0.9, back: -6 });
-  return s.mesh(0.22, null);
-}
+const { head, hair } = human({
+  age: 0.6, gaunt: 0.15, brow: 1.2, frown: 0.25, eyes: { open: 0.95, color: [0.24, 0.4, 0.5] }, nose: { length: 0.15, width: 1.12, bridge: 0.3, tip: 1.12, out: 0.15 }, lips: { full: 0.8, color: [0.62, 0.38, 0.34] },
+}, {
+  origin: REST.head.origin, rest: REST.head,
+  scalp: { line: scalpLine(0, -5.5), thick: 0.45, roots: [0.55, 0.52, 0.48], colors: SNOW, grey: 0.3, count: 2300, flow: comb(), length: ([x]) => (x < -1 ? 3.4 : 2), lift: t => 0.05 + 0.3 * t, steps: 6, width: 0.11, wave: 0.35, seed: 9 },
+  beard: { line: beardLine(-0.3), thick: 0.5, mass: longBeard(7.5, 2.5), roots: [0.58, 0.55, 0.5], colors: SNOW, grey: 0.3, count: 3800, flow: whiskers, length: ([x, y]) => (y > -4.4 ? 2.6 : y > -7 ? 4 : 5), lift: t => 0.05 + 0.35 * t, steps: 8, width: 0.14, wave: 0.5, seed: 10, from: [3, -6.5, 0], box: { from: [-0.9, -1, -1], to: [1, 0.7, 1] } },
+  brow: { colors: SNOW, thick: 1.35, long: 1.5, count: 260 },
+});
 
 /** The mitre: a gold band, two pointed halves and two ribbons behind. */
 function mitre() {
@@ -47,12 +49,12 @@ function mitre() {
     s.add('head', ball([-1.1 + Math.cos(a) * 6.9, base + 1.4 - Math.cos(a) * 0.95, Math.sin(a) * 6.9], 0.55), { color: i % 2 ? [0.7, 0.05, 0.08] : [0.08, 0.45, 0.2], rough: 0.08 }, 0.1);
   }
   for (const q of [-1, 1]) s.add('head', chain([[-7.2, 5, q * 1.9, 0.9], [-7.6, -2, q * 2.4, 0.9], [-7.2, -9, q * 2.8, 1]]), { color: (x, y) => (y < -7.5 ? GOLD.color : GREEN), rough: 0.7, kind: 2 }, 0.2);
-  return s.mesh(0.25, null);
+  return s.mesh(0.36, null);
 }
 
 /** The chasuble: a round green cloth over the shoulders that reaches the knees in front and behind. */
 function chasuble() {
-  return sheet(240, 110, (u, v) => {
+  return sheet(200, 90, (u, v) => {
     const a = u * Math.PI * 2, cx = Math.cos(a), cz = Math.sin(a), side = smooth(0.35, 0.95, Math.abs(cz)), over = smooth(0, 0.26, v), fall = clamp((v - 0.2) / 0.8);
     const bottom = mix(-19, 4, side), fold = Math.sin(a * 9 + noise(cx * 2, v * 2, cz * 2) * 4) * fall * 0.95;
     const rx = mix(4.9, 8.3, over) + fall * 2.2 + fold, rz = mix(5, 9.8, over) + fall * 2.4 + fold;
@@ -96,6 +98,7 @@ const alb = (a, v) => {
 export const rest = { ...REST, staff: PROP_REST.staff };
 export const pieces = {
   body: [body],
-  detail: [head, mitre, ...SIDES.flatMap(b => [() => hand(b, { style: skin, shape: b === 'F' ? 'fist' : 'open', turn: b === 'F' ? Math.PI / 2 : 0.9 }), () => sandal(b, skin)]), crosier],
-  cloth: [() => gown({ length: 39, color: alb, rows: 170, columns: 300, deep: 0.7 }), chasuble],
+  detail: [head, mitre, ...SIDES.flatMap(b => [() => hand(b, { style: skin, shape: b === 'F' ? 'grip' : 'open' }), () => sandal(b, skin)]), crosier],
+  hair: [hair],
+  cloth: [() => gown({ length: 39, color: alb, rows: 120, columns: 260, deep: 0.7 }), chasuble],
 };

@@ -1,7 +1,7 @@
 // The two fighters: sculpted meshes from build/, bent by a skeleton that follows the poses.
 import * as THREE from 'three';
 import { glowSprite } from './stage.js';
-import { SIZE, solve } from './poses.js';
+import { headSize, SIZE, solve, solveHands, WRIST } from './poses.js';
 
 const Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0);
 
@@ -43,12 +43,14 @@ const DETAIL = `
   float crack(vec3 p) { vec3 q = p * .27 + n1(p * .55) * .8; return smoothstep(.02, .0, cells(q) - .07 * vSurf.z * (.35 + n1(p * .4))) * step(.05, vSurf.z); }
   float detail(vec3 p) {
     if (vKind < .5) return 0.;
-    if (vKind < 1.5) return n1(p * 4.5) * .035;
+    // Skin: pores, and a fine net of creases.
+    if (vKind < 1.5) return n1(p * 14.) * .006 - smoothstep(.3, .0, cells(p * 11.)) * .0035;
     if (vKind < 2.5) return (sin(p.y * 8.) * sin((p.x + p.z) * 8.) * .5 + n1(p * 3.)) * .05;
     if (vKind < 3.5) return n1(p * vec3(1.5, 9., 1.5)) * .03 + n1(p * 2.5) * .03;
     if (vKind < 4.5) return n1(p * vec3(6., 1., 6.)) * .09;
     if (vKind < 5.5) return n1(p * vec3(2.5, 6., 2.5)) * .05;
-    if (vKind < 6.5) return min(1., cells(p * 1.35) * 2.5) * .07 + n1(p * 5.) * .03;
+    if (vKind > 7.5) return 0.;
+    if (vKind < 6.5) return min(1., cells(p * (p.y > 74. ? 2.3 : 1.35)) * 2.5) * (p.y > 74. ? .04 : .07) + n1(p * 5.) * .03;
     return min(1., cells(p * 2.2) * 2.5) * .05;
   }
   vec3 roughen(vec3 pos, vec3 N, float side) {
@@ -75,6 +77,30 @@ export function plainMaterial(rig, options) {
   return m;
 }
 
+// Eyes are painted for every pixel: white with fine veins, an iris with fibers and a dark rim, and a pupil.
+const EYES = `
+  uniform vec4 eye; uniform vec2 gaze; uniform float slit;
+  vec3 paintEye(vec3 p, vec3 tint) {
+    vec3 q = p - eye.xyz; float side = sign(p.z); q.z = p.z - side * eye.z; q = normalize(q);
+    vec3 g = normalize(vec3(1., gaze.y, gaze.x)), u = normalize(cross(vec3(0., 1., 0.), g)), v = cross(g, u);
+    vec2 d = vec2(dot(q, u), dot(q, v)); float r = length(d) / eye.w, a = atan(d.y, d.x);
+    float veins = smoothstep(.62, .8, n1(vec3(a * 5., r * 2.5, side * 3.) + n1(q * 9.) * 1.5)) * smoothstep(1.3, 2.6, r);
+    vec3 white = mix(vec3(.66, .62, .58), vec3(.5, .2, .16), veins * .35 + smoothstep(1.7, 2.9, r) * .35);
+    float fiber = n1(vec3(a * 14., r * 2., side * 7.)) * .6 + n1(vec3(a * 30., r * 4., 3.)) * .4;
+    vec3 iris = tint * mix(.55, 1.5, fiber) * mix(1.35, .75, smoothstep(.35, .95, r)) * (1. + .5 * smoothstep(.1, -.8, d.y / eye.w));
+    iris *= 1. - .8 * smoothstep(.78, 1., r);
+    if (slit > 0.) white = vec3(.16, .03, .02);
+    float hole = slit > 0. ? length(d / eye.w * vec2(3.2, 1.05)) : r;
+    iris *= smoothstep(.36, .44, hole);
+    // The upper lid shades the eyeball.
+    return mix(iris, white, smoothstep(.94, 1.06, r)) * mix(1., .35, smoothstep(.1, .55, q.y));
+  }`;
+
+// Light goes a little way into skin and comes out redder, so the edge of a shadow is soft and warm.
+const SKIN_LIGHT = THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', `
+  vec3 irradiance = dotNL * directLight.color;
+  if (vKind == 1.) { float raw = dot(geometryNormal, directLight.direction); vec3 w = vec3(.28, .1, .05); irradiance = directLight.color * pow(saturate((raw + w) / (1. + w)), 1. + w); }`);
+
 function material(uniforms, options = {}) {
   const m = new THREE.MeshStandardMaterial({ emissive: 0x000000, envMapIntensity: 1, ...options });
   m.onBeforeCompile = s => {
@@ -87,14 +113,20 @@ function material(uniforms, options = {}) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vRest = position; vTint = tint.rgb; vSurf = surface.rgb; vKind = floor(surface.a * 255. + .5);`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>' + DETAIL)
+      .replace('#include <common>', '#include <common>' + DETAIL + EYES)
+      .replace('#include <lights_physical_pars_fragment>', SKIN_LIGHT)
       .replace('#include <color_fragment>', `diffuseColor.rgb = pow(vTint, vec3(2.2));
+        if (vKind == 8.) diffuseColor.rgb = paintEye(vRest, diffuseColor.rgb);
         float hot = max(vKind == 6. ? crack(vRest) * .7 : 0., smoothstep(.72, .85, vSurf.z));
         if (vKind == 6.) diffuseColor.rgb *= 1. - .85 * hot;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vSurf.x + (n1(vRest * 1.7) - .5) * .18, .05, 1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.y;')
       .replace('#include <normal_fragment_maps>', 'normal = roughen(-vViewPosition, normal, faceDirection);')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += glowColor * hot * pulse + vec3(.3, .25, .03) * pow(hot, 5.) * pulse;');
+      // Hair shines less than a flat ribbon would.
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        if (vKind == 9. || vKind == 4.) { material.specularColor *= .3; material.specularColorBlended *= .3; material.specularF90 = .25; }`)
+      .replace('#include <emissivemap_fragment>', `if (vKind == 8. && slit > 0.) totalEmissiveRadiance += diffuseColor.rgb * .9;
+        totalEmissiveRadiance += glowColor * hot * pulse + vec3(.3, .25, .03) * pow(hot, 5.) * pulse;`);
   };
   return m;
 }
@@ -117,18 +149,20 @@ class Rig {
     this.group.updateMatrixWorld(true);
     const skeleton = new THREE.Skeleton(list);
     const glowColor = new THREE.Color(...(id === 'skarn' ? [1, 0.2, 0.015] : [1, 0.62, 0.12]));
-    this.uniforms = { pulse: { value: 1 }, ground: { value: 0 }, glowColor: { value: glowColor } };
+    this.uniforms = { pulse: { value: 1 }, ground: { value: 0 }, glowColor: { value: glowColor }, eye: { value: new THREE.Vector4(4.3, 81.8, 2.33, id === 'skarn' ? 0.56 : 0.46) }, gaze: { value: new THREE.Vector2(-0.22, 0) }, slit: { value: id === 'skarn' ? 1 : 0 } };
     this.materials = [];
     for (const { name, geometry } of parts) {
-      const m = material(this.uniforms, name === 'cloth' ? { side: THREE.DoubleSide } : {});
+      const m = material(this.uniforms, name === 'cloth' || name === 'hair' ? { side: THREE.DoubleSide } : {});
       const mesh = new THREE.SkinnedMesh(geometry, m);
-      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.castShadow = name !== 'hair';
+      mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       this.group.add(mesh);
       mesh.bind(skeleton, new THREE.Matrix4());
       this.materials.push(m);
     }
     for (const b of list) b.scale.setScalar(SIZE[id] ?? 1);
+    if (SIZE[id]) this.bones.head.scale.setScalar(headSize(id));
   }
 
   /** Lights the whole figure up, from 0 to 1. */
@@ -224,15 +258,21 @@ export class Model extends Rig {
       foot.position.fromArray(a);
       foot.rotation.set(0, s === 'B' ? -0.35 : -0.1, raised * (shin + Math.PI / 2) * 0.8);
     }
+    const hands = solveHands(pose, j, this.id), basis = (bone, ax, ay, at) => {
+      across.fromArray(ax);
+      dir.fromArray(ay);
+      bone.quaternion.setFromRotationMatrix(m.makeBasis(across, dir, side.crossVectors(across, dir)));
+      bone.position.fromArray(at);
+    };
+    for (const s of ['F', 'B']) {
+      const h = hands[s];
+      basis(b['hand' + s], h.palm, h.fingers, h.wrist.map((v, i) => v - h.fingers[i] * WRIST * size));
+    }
     if (this.tail.length) this.swingTail(j.hip, pose, time);
     if (this.cape.length) this.swingCape(pose, size, time);
     if (b.wingB) this.beatWings(size, time, y);
-    if (b.sword) {
-      // The hand holds the grip a little beyond the wrist.
-      this.grip(b.sword, j.elbowB, j.handB, size);
-      b.sword.rotation.set(0, 0, pose.weapon - Math.PI / 2);
-    }
-    if (b.staff) this.holdStaff(pose, j, size, y, time);
+    if (b.sword) basis(b.sword, hands.B.edge, hands.B.way, hands.B.grip);
+    if (b.staff) this.holdStaff(pose, hands.F, size, y, time);
     this.uniforms.pulse.value = 1.5 + 0.5 * Math.sin(time * 0.07);
     if (this.bell) this.bell.rotation.set(Math.sin(time * 0.09) * 0.12, 0, pose.lean * 0.35 - pose.roll + Math.sin(time * 0.07) * 0.1);
   }
@@ -249,15 +289,10 @@ export class Model extends Rig {
     });
   }
 
-  grip(bone, elbow, wrist, size) {
-    const d = wrist.map((v, i) => v - elbow[i]), l = Math.hypot(...d) || 1;
-    bone.position.set(...wrist.map((v, i) => v + (d[i] / l) * 3.1 * size));
-  }
-
   /** The staff stands upright and slides through the hand, so that its foot stays above the floor. */
-  holdStaff(pose, j, size, y, time) {
-    const staff = this.bones.staff, angle = Math.PI / 2 + 0.05 + pose.roll - pose.lean * 0.35, up = Math.sin(angle);
-    this.grip(staff, j.elbowF, j.handF, size);
+  holdStaff(pose, hand, size, y, time) {
+    const staff = this.bones.staff, angle = Math.atan2(hand.way[1], hand.way[0]), up = Math.sin(angle);
+    staff.position.fromArray(hand.grip);
     const below = Math.min(58 * size, up > 0.25 ? (staff.position.y - 1 + y * 0.6) / up : 58 * size);
     staff.rotation.set(0, 0, angle - Math.PI / 2);
     staff.position.x -= Math.cos(angle) * below;

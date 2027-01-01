@@ -2,15 +2,23 @@
 //
 // The frame is the fighter's own: x points at the opponent, y up, z at the camera, with the feet at the origin.
 // A pose holds the hip position, body angles, and targets for the hands and ankles. Elbows and knees are solved from those.
-// weapon is the angle of a sword in the near hand: 0 points at the opponent, and a quarter turn points up.
+// weapon is the angle of a sword in the near hand: 0 points at the opponent, and a quarter turn points up. staff leans a pole
+// in the far hand forward. lift raises the near elbow, from 0 to 1. palmF and fingersF say where the far hand's palm and
+// fingers point, and palmB and fingersB those of the near hand. Without fingers, a hand is in line with its forearm.
 // Limbs ending in F are on the far side and lead the stance. Limbs ending in B are on the near side, at the rear.
 import { currentMove, data, isActive } from '../sim/match.js';
 
-const pose = (hip, [lean, twist, head, roll = 0], hf, hb, ff, fb, weapon = -0.9) => ({
+const pose = (hip, [lean, twist, head, roll = 0], hf, hb, ff, fb, weapon = 0.7) => ({
   hx: hip[0], hy: hip[1], lean, twist, head, roll, weapon,
   hfx: hf[0], hfy: hf[1], hfz: hf[2], hbx: hb[0], hby: hb[1], hbz: hb[2],
-  ffx: ff[0], ffy: ff[1], ffz: ff[2], fbx: fb[0], fby: fb[1], fbz: fb[2],
+  ffx: ff[0], ffy: ff[1], ffz: ff[2], fbx: fb[0], fby: fb[1], fbz: fb[2], staff: 0, lift: 0, ...aim(),
 });
+/** The keys for the directions of both hands, each as [palm, fingers]. */
+function aim(far = [], near = []) {
+  const out = {};
+  for (const [b, [palm = [0, 0, 0], fingers = [0, 0, 0]]] of [['F', far], ['B', near]]) for (const k of [0, 1, 2]) Object.assign(out, { ['palm' + b + k]: palm[k], ['fingers' + b + k]: fingers[k] });
+  return out;
+}
 
 const STANCE = pose([0, 41], [0.12, 0.65, 0], [21, 63, -6], [13, 56, 9], [13, 4, -7], [-13, 4, 8]);
 const CROUCH = pose([-3, 23], [0.3, 0.65, -0.1], [19, 46, -6], [13, 40, 9], [13, 4, -8], [-15, 4, 9]);
@@ -21,69 +29,99 @@ const BLOCK_LOW = pose([-6, 23], [0.15, 0.5, 0.15], [14, 55, -3], [14, 45, 5], [
 const HIT = pose([-7, 38], [-0.45, 0.8, -0.4], [12, 50, -12], [-4, 46, 15], [12, 4, -7], [-17, 4, 8]);
 const HIT_LOW = pose([-8, 22], [-0.3, 0.8, -0.4], [10, 36, -12], [-6, 30, 15], [13, 4, -8], [-18, 4, 9]);
 const LAUNCHED = pose([0, 40], [-0.2, 0.5, -0.3, 1.0], [16, 82, -12], [10, 84, 14], [10, 6, -7], [-2, 2, 8]);
-const DOWN = pose([0, 9], [0, 0.9, 0, 1.5], [3, 46, -15], [-2, 20, 19], [8, -30, -7], [2, -33, 8], 0.1);
-const GETUP = pose([-4, 20], [0.7, 0.6, 0.2], [18, 12, -8], [6, 24, 12], [10, 4, -8], [-14, 4, 9]);
+const DOWN = pose([0, 9], [0, 0.9, 0, 1.5], [3, 46, -15], [-2, 20, 19], [8, -30, -7], [2, -33, 8], 0.06);
+DOWN.lift = 1;
+const GETUP = pose([-4, 20], [0.7, 0.6, 0.2], [20, 15, -14], [6, 24, 12], [10, 4, -8], [-14, 4, 9]);
+
+const with_ = (base, ...changes) => Object.assign({}, base, ...changes);
+// Palms pressed together, a hand on the heart beside a raised one, and open arms.
+const PRAYING = aim([[0, 0, 1], [0.35, 1, 0]], [[0, 0, -1], [0.35, 1, 0]]);
+const BLESSING = aim([[1, 0, 0.25], [0.15, 1, 0]], [[-1, 0, -0.5], [0.3, 0.35, -1]]);
+const WELCOME = aim([[0.1, 1, 0.3], [1, 0.15, -0.15]], [[0.1, 1, -0.3], [0.9, 0.15, 0.4]]);
 
 // How each saint stands. Tolliver and Skarn use the first stance above.
 const STANCES = {
-  teresa: pose([0, 42], [0.2, 0.55, 0.12], [15, 65, -1.6], [15, 64, 1.6], [8, 4, -6], [-9, 4, 7]),
-  joan: pose([0, 41], [0.04, 0.7, 0], [22, 64, -11], [15, 50, 13], [14, 4, -8], [-14, 4, 9], -0.85),
-  michael: pose([-1, 39], [-0.03, 0.75, 0.05], [27, 79, -10], [2, 46, 20], [18, 4, -9], [-17, 4, 10], -2.35),
-  pio: pose([0, 41], [0.26, 0.6, 0.12], [20, 76, -7], [11, 58, 7], [9, 4, -6], [-10, 4, 7]),
-  patrick: pose([0, 42.5], [0, 0.65, 0], [23, 62, -10], [13, 77, 13], [9, 4, -7], [-10, 4, 8]),
-  francis: pose([0, 42], [0.02, 0.85, -0.08], [27, 64, -12], [14, 62, 24], [9, 4, -7], [-10, 4, 8]),
+  teresa: with_(pose([0, 42], [0.2, 0.55, 0.12], [15, 65, -0.7], [15, 65, 0.7], [8, 4, -6], [-9, 4, 7]), PRAYING),
+  joan: pose([0, 41], [0.04, 0.7, 0], [22, 64, -11], [15, 50, 13], [14, 4, -8], [-14, 4, 9], 0.6),
+  michael: pose([-1, 39], [-0.03, 0.75, 0.05], [27, 79, -10], [9, 47, 17], [18, 4, -9], [-17, 4, 10], 0.3),
+  pio: with_(pose([0, 41], [0.26, 0.6, 0.12], [20, 76, -7], [12, 59, 5], [9, 4, -6], [-10, 4, 7]), BLESSING),
+  patrick: pose([0, 42.5], [0, 0.65, 0], [23, 62, -10], [14, 77, 14], [9, 4, -7], [-10, 4, 8]),
+  francis: with_(pose([0, 42], [0.02, 0.85, -0.08], [27, 64, -12], [14, 62, 24], [9, 4, -7], [-10, 4, 8]), WELCOME),
 };
 const stance = f => STANCES[f.id] ?? STANCE;
 
 const WIN = {
-  teresa: pose([0, 42], [0.15, 1.1, 0.25], [14, 64, 2], [14, 64, 5], [4, 4, -6], [-5, 4, 6]),
+  teresa: with_(pose([0, 42], [0.15, 1.1, 0.25], [14, 64, 2.8], [14, 64, 4.2], [4, 4, -6], [-5, 4, 6]), PRAYING),
   joan: pose([0, 42], [-0.08, 1.1, -0.2], [14, 82, -12], [6, 84, 16], [10, 4, -8], [-10, 4, 9], 1.5),
   michael: pose([0, 42], [-0.1, 1.15, -0.15], [20, 52, -12], [4, 90, 16], [11, 4, -8], [-11, 4, 9], 1.45),
-  pio: pose([0, 42], [0.12, 1.1, 0.1], [18, 80, -4], [11, 60, 8], [5, 4, -7], [-5, 4, 7]),
+  pio: with_(pose([0, 42], [0.12, 1.1, 0.1], [18, 80, -4], [12, 60, 8], [5, 4, -7], [-5, 4, 7]), BLESSING),
   patrick: pose([0, 43], [-0.05, 1.1, -0.1], [18, 68, -8], [10, 86, 14], [6, 4, -7], [-6, 4, 7]),
-  francis: pose([0, 43], [-0.1, 1.2, -0.25], [20, 86, -18], [-10, 84, 20], [6, 4, -7], [-6, 4, 7]),
-  tolliver: pose([0, 43], [-0.05, 1.1, -0.15], [14, 62, 4], [14, 62, 7], [5, 4, -7], [-5, 4, 7]),
-  skarn: pose([0, 38], [-0.25, 1.2, -0.45], [20, 92, -14], [-16, 92, 14], [12, 4, -9], [-12, 4, 10]),
+  francis: with_(pose([0, 43], [-0.1, 1.2, -0.25], [20, 86, -18], [-10, 84, 20], [6, 4, -7], [-6, 4, 7]), aim([[0.2, 0.7, 0.6]], [[0.4, 0.7, -0.6]])),
+  tolliver: pose([0, 43], [-0.05, 1.1, -0.15], [14, 62, 0.5], [14, 62, 7.5], [5, 4, -7], [-5, 4, 7]),
+  skarn: with_(pose([0, 38], [-0.25, 1.2, -0.45], [20, 92, -14], [-16, 92, 14], [12, 4, -9], [-12, 4, 10]), aim([[0.5, 0.2, 0.8]], [[0.5, 0.2, -0.8]])),
 };
 
 // Each attack names its striking limb, a windup pose and a strike pose. The limb's strike target comes from the hit box.
-const with_ = (base, changes) => ({ ...base, ...changes });
 const ATTACKS = {
-  standLP: ['hf', with_(STANCE, { hfx: 9, hfy: 60, twist: 0.4 }), with_(STANCE, { hx: 3, lean: 0.2, twist: 1.0 })],
+  standLP: ['hf', with_(STANCE, { hfx: 15, hfy: 60, hfz: -9, twist: 0.4 }), with_(STANCE, { hx: 3, lean: 0.2, twist: 1.0 })],
   standHP: ['hb', with_(STANCE, { hx: -4, lean: -0.05, twist: 1.2, hbx: -14, hby: 56, hbz: 16, weapon: 2.3 }),
     with_(STANCE, { hx: 9, hy: 37, lean: 0.35, twist: -0.6, weapon: 0.02, hfx: 10, hfy: 54, hfz: -12, ffx: 24, fbx: -16 })],
   standLK: ['ff', with_(STANCE, { hx: -3, ffx: 10, ffy: 18, lean: -0.05 }), with_(STANCE, { hx: -1, lean: -0.15, fbx: -6 })],
   standHK: ['fb', with_(STANCE, { hx: 2, fbx: 4, fby: 30, fbz: 14, twist: 0.9 }),
-    with_(STANCE, { hx: 5, hy: 43, lean: -0.55, twist: -0.5, hfx: 4, hfy: 62, hfz: -14, hbx: -18, hby: 52, hbz: 14, ffx: 4 })],
-  crouchLP: ['hf', with_(CROUCH, { hfx: 8, hfy: 42 }), with_(CROUCH, { twist: 1.0, lean: 0.4 })],
-  crouchHP: ['hb', with_(CROUCH, { hbx: 4, hby: 18, hbz: 14, twist: 1.1, lean: 0.5, weapon: -1.2 }),
+    with_(STANCE, { hx: 5, hy: 43, lean: -0.55, twist: -0.5, hfx: 4, hfy: 62, hfz: -14, hbx: -18, hby: 52, hbz: 14, ffx: 4, weapon: 2.3 })],
+  crouchLP: ['hf', with_(CROUCH, { hfx: 15, hfy: 42, hfz: -9 }), with_(CROUCH, { twist: 1.0, lean: 0.4 })],
+  crouchHP: ['hb', with_(CROUCH, { hbx: 4, hby: 18, hbz: 14, twist: 1.1, lean: 0.5, weapon: 0.1 }),
     with_(STANCE, { hx: 4, hy: 42, lean: -0.05, twist: -0.6, weapon: 1.2, hfx: 6, hfy: 46, hfz: -12 })],
   crouchLK: ['ff', with_(CROUCH, { ffx: 10, ffy: 12 }), with_(CROUCH, { hx: -2, lean: -0.05 })],
   crouchHK: ['fb', with_(CROUCH, { fbx: -4, fby: 8, fbz: 18, twist: 1.0 }),
-    with_(CROUCH, { hx: 2, hy: 19, lean: -0.5, twist: -0.3, hfx: -8, hfy: 20, hfz: -16, hbx: -20, hby: 12, hbz: 14, ffx: 2 })],
-  airLP: ['hf', with_(AIR, { hfx: 8, hfy: 66 }), with_(AIR, { hy: 46, lean: 1.0, twist: 0.9 })],
-  airHP: ['hb', with_(AIR, { hbx: -8, hby: 88, hbz: 14, lean: 0, weapon: 2.2 }), with_(AIR, { hy: 46, lean: 1.15, twist: -0.5, weapon: -0.35, hfx: 4, hfy: 56, hfz: -16 })],
+    with_(CROUCH, { hx: 2, hy: 19, lean: -0.5, twist: -0.3, hfx: -8, hfy: 20, hfz: -16, hbx: -20, hby: 12, hbz: 14, ffx: 2, weapon: 0.3 })],
+  airLP: ['hf', with_(AIR, { hfx: 14, hfy: 63, hfz: -11 }), with_(AIR, { hy: 46, lean: 1.0, twist: 0.9, weapon: -0.2 })],
+  airHP: ['hb', with_(AIR, { hbx: -8, hby: 88, hbz: 14, lean: 0, weapon: 0.8 }), with_(AIR, { hy: 46, lean: 1.15, twist: -0.5, weapon: -0.35, hfx: 4, hfy: 56, hfz: -16 })],
   airLK: ['ff', with_(AIR, { ffx: 14, ffy: 34 }), with_(AIR, { lean: 0.1, fbx: -2, fby: 30 })],
-  airHK: ['fb', with_(AIR, { fbx: 2, fby: 34, fbz: 12 }), with_(AIR, { hx: 4, lean: -0.35, twist: -0.3, ffx: 2, ffy: 32, hbx: -16, hby: 62 })],
+  airHK: ['fb', with_(AIR, { fbx: 2, fby: 34, fbz: 12 }), with_(AIR, { hx: 4, lean: -0.35, twist: -0.3, ffx: 2, ffy: 32, hbx: -16, hby: 62, weapon: 2.3 })],
 };
+/** A sword reaches further than a fist, so the body stays back. */
+const BLADED = { standHP: { hx: 4, lean: -0.1, twist: 0, lift: 0 }, crouchHP: { lean: -0.2, twist: -0.2 } };
 const SPECIALS = {
-  teresa: [with_(STANCES.teresa, { lean: 0.4, head: 0.3, hfx: 11, hfy: 56, hbx: 11, hby: 55 }),
-    with_(STANCES.teresa, { lean: 0.02, head: -0.15, hfx: 29, hfy: 68, hfz: -12, hbx: 27, hby: 66, hbz: 14 })],
+  teresa: [with_(STANCES.teresa, { lean: 0.4, head: 0.3, hfx: 12, hfy: 57, hbx: 12, hby: 57 }),
+    with_(STANCES.teresa, { lean: 0.02, head: -0.15, hfx: 29, hfy: 68, hfz: -12, hbx: 27, hby: 66, hbz: 14 }, aim())],
   joan: [with_(STANCES.joan, { hx: -7, hy: 35, lean: 0.25, twist: 1.1, hbx: -12, hby: 50, hbz: 16, weapon: 0.1 }),
-    with_(STANCES.joan, { hx: 2, hy: 36, lean: 0.55, twist: -0.3, head: -0.3, hfx: 8, hfy: 66, hfz: -14, hbx: 27, hby: 50, hbz: 4, weapon: 0 })],
-  michael: [with_(CROUCH, { hbx: 2, hby: 18, hbz: 16, twist: 1.0, lean: 0.4, weapon: -1.1 }),
+    with_(STANCES.joan, { hx: 2, hy: 36, lean: 0.05, twist: 0, head: -0.1, hfx: 8, hfy: 66, hfz: -14, hbx: 27, hby: 50, hbz: 4, weapon: 0 })],
+  michael: [with_(CROUCH, { hbx: 2, hby: 18, hbz: 16, twist: 1.0, lean: 0.4, weapon: 0.15 }),
     with_(AIR, { hy: 52, lean: -0.1, twist: -0.4, head: -0.3, hbx: 20, hby: 94, hbz: 2, hfx: -6, hfy: 52, hfz: -18, ffx: 8, ffy: 28, fbx: -8, fby: 4, weapon: 1.25 })],
-  pio: [with_(STANCES.pio, { hy: 38, lean: 0.35, head: 0.3, hfx: 11, hfy: 62, hfz: -2, hbx: 11, hby: 60, hbz: 3 }),
+  pio: [with_(STANCES.pio, { hy: 38, lean: 0.35, head: 0.3, hfx: 13, hfy: 62, hfz: -0.7, hbx: 13, hby: 62, hbz: 0.7 }, PRAYING),
     with_(STANCE, { hx: 9, hy: 38, lean: 0.35, twist: -0.6, hfx: 10, hfy: 56, hfz: -12, hbx: 48, hby: 64, hbz: 0, ffx: 22, fbx: -15 })],
   patrick: [with_(STANCES.patrick, { hx: -3, lean: -0.12, hfx: 12, hfy: 88, hfz: -8, hbx: 2, hby: 62 }),
-    with_(STANCES.patrick, { hx: 4, hy: 36, lean: 0.35, hfx: 28, hfy: 52, hfz: -6, hbx: -6, hby: 62, hbz: 20, ffx: 18, fbx: -14 })],
+    with_(STANCES.patrick, { hx: 4, hy: 36, lean: 0.35, hfx: 28, hfy: 52, hfz: -6, hbx: -6, hby: 62, hbz: 20, ffx: 18, fbx: -14, staff: 0.3 })],
   francis: [with_(STANCES.francis, { hy: 38, lean: 0.25, hfx: 10, hfy: 52, hbx: 2, hby: 48, hbz: 18 }),
-    with_(STANCES.francis, { hx: 3, lean: 0.2, twist: 0.4, hfx: 33, hfy: 66, hfz: -6, hbx: -8, hby: 56, hbz: 20, ffx: 15 })],
+    with_(STANCES.francis, { hx: 3, lean: 0.2, twist: 0.4, hfx: 33, hfy: 66, hfz: -6, hbx: -8, hby: 56, hbz: 20, ffx: 15 }, aim([[0, -1, 0.1], [1, 0.1, 0]], [[0.2, -1, -0.4]]))],
   tolliver: [with_(STANCE, { hx: -6, hy: 36, lean: -0.1, twist: 1.1, hfx: -6, hfy: 44, hfz: 8, hbx: -12, hby: 44, hbz: 14 }),
-    with_(STANCE, { hx: 6, hy: 35, lean: 0.25, twist: 0.1, hfx: 37, hfy: 56, hfz: -5, hbx: 37, hby: 50, hbz: 6, ffx: 22, fbx: -18 })],
+    with_(STANCE, { hx: 6, hy: 35, lean: 0.25, twist: 0.1, hfx: 37, hfy: 56, hfz: -5, hbx: 37, hby: 50, hbz: 6, ffx: 22, fbx: -18 }, aim([[0, -1, 0]], [[0, -1, 0]]))],
   skarn: [with_(CROUCH, { hx: -8, hy: 27, lean: 0.6, twist: 0.9, hfx: 2, hfy: 30, hbx: -18, hby: 34, hbz: 16 }),
     with_(STANCE, { hx: 0, hy: 33, lean: 1.0, twist: 0.3, head: -0.5, hfx: 30, hfy: 42, hfz: -12, hbx: -12, hby: 40, hbz: 18 })],
 };
+
+// Where empty hands point, for the near hand as [palm, fingers]. The far hand does the same with z the other way around.
+const AIMS = {
+  // Knuckles lead, with the palm down. An uppercut turns the palm to the face.
+  fist: { guard: [[0.2, 0, -1]], block: [[-0.8, 0, -0.6]], ahead: [[0, -1, 0]], up: [[-1, 0.4, 0]], down: [[-0.85, -0.5, 0]], loose: [[0, -0.6, -0.8]], floor: [[0, -1, -0.3]] },
+  // Open hands are held up in front and push with the heel of the palm.
+  open: { guard: [[1, 0.05, -0.3], [0.2, 1, 0]], block: [[1, 0.1, -0.2], [0, 1, -0.15]], ahead: [[1, 0, 0], [0, 1, 0]], up: [[0.7, 0.7, 0], [-0.6, 0.8, 0]], down: [[0.5, -0.85, 0], [0.85, 0.5, 0]], loose: [[0.3, -1, -0.2]], floor: [[0, -1, 0]] },
+  // Claws rake downward, and upward with the palm up.
+  claw: { guard: [[0.5, -0.8, -0.35], [0.7, 0.5, 0]], block: [[-0.8, 0, -0.6]], ahead: [[0.15, -1, 0], [1, 0.1, 0]], up: [[-0.8, 0.6, 0]], down: [[-0.85, -0.5, 0]], loose: [[0.2, -1, -0.3]], floor: [[0, -1, 0]] },
+};
+/** What each fighter does with the far and the near hand. A 'sword' or 'staff' hand points where its weapon says. */
+export const HANDS = {
+  tolliver: ['fist', 'fist'], teresa: ['open', 'open'], joan: ['staff', 'sword'], michael: ['open', 'sword'], pio: ['open', 'open'], patrick: ['staff', 'open'], francis: ['open', 'open'], skarn: ['claw', 'claw'],
+};
+/** Points the hands that the pose itself doesn't aim. far and near name an entry of AIMS. */
+function aimed(p, id, far = 'guard', near = far) {
+  const sides = [[far, 0, 'F', -1], [near, 1, 'B', 1]].map(([role, i, b, q]) => {
+    const own = ['palm', 'fingers'].map(n => [0, 1, 2].map(k => p[n + b + k]));
+    return own[0].some(Boolean) ? own : (AIMS[HANDS[id][i]]?.[role] ?? []).map(([x, y, z]) => [x, y, z * q]);
+  });
+  return { ...p, ...aim(...sides) };
+}
 
 const KEYS = Object.keys(STANCE);
 export function blend(a, b, k) {
@@ -95,7 +133,8 @@ const ease = k => k * k * (3 - 2 * k);
 const clamp01 = k => Math.max(0, Math.min(1, k));
 
 /** Puts the point of the sword near the far corner of the hit box. */
-function bladePose(strike, mv, blade) {
+function bladePose(name, strike, mv, blade) {
+  strike = { ...strike, ...BLADED[name] };
   const a = strike.weapon, up = a > 0.5 ? mv.hit.y + mv.hit.h - 4 : a < -0.2 ? mv.hit.y + 4 : mv.hit.y + mv.hit.h / 2;
   return { ...strike, hbx: mv.hit.x + mv.hit.w - 3 - Math.cos(a) * blade, hby: up - Math.sin(a) * blade, hbz: 2 };
 }
@@ -104,14 +143,20 @@ function bladePose(strike, mv, blade) {
 function strikePose(name, mv, blade) {
   const [limb, , strike] = ATTACKS[name];
   const reach = limb[0] === 'f' ? 7 : 4;
-  if (limb === 'hb' && blade) return bladePose(strike, mv, blade);
+  if (limb === 'hb' && blade) return bladePose(name, strike, mv, blade);
   const height = name === 'crouchHP' ? 0.78 : limb[0] === 'f' && mv.hit.y < 2 ? 0.4 : 0.5;
   return { ...strike, [limb + 'x']: mv.hit.x + mv.hit.w - reach, [limb + 'y']: mv.hit.y + mv.hit.h * height, [limb + 'z']: 0 };
 }
 
+/** Which way the hands point as a move strikes. */
+function strikeAims(name) {
+  const limb = ATTACKS[name]?.[0], way = name.startsWith('air') ? 'down' : name === 'crouchHP' ? 'up' : 'ahead';
+  return [limb === 'hf' ? way : 'guard', limb === 'hb' ? way : 'guard'];
+}
+
 function attackPose(f, mv) {
-  const rest = f.y > 0 ? AIR : f.move.startsWith('crouch') ? CROUCH : stance(f);
-  const [windup, strike] = f.move === 'special' ? SPECIALS[f.id] : [ATTACKS[f.move][1], strikePose(f.move, mv, data(f).blade)];
+  const rest = aimed(f.y > 0 ? AIR : f.move.startsWith('crouch') ? CROUCH : stance(f), f.id);
+  const [windup, strike] = (f.move === 'special' ? SPECIALS[f.id] : [ATTACKS[f.move][1], strikePose(f.move, mv, data(f).blade)]).map((p, i) => aimed(p, f.id, ...(i ? strikeAims(f.move) : [])));
   const cocked = mv.startup * 0.55;
   if (f.t < cocked) return blend(rest, windup, ease(clamp01((f.t + 1) / cocked)));
   if (f.t < mv.startup) return blend(windup, strike, clamp01((f.t - cocked + 1) / (mv.startup - cocked)));
@@ -136,8 +181,11 @@ function walk(base, t, dir) {
   });
 }
 
+const STATE_AIMS = { block: 'block', hit: 'loose', launched: 'loose', down: 'floor', getup: 'loose' };
 /** The pose that a fighter's current state calls for. time is in steps and only drives breathing. */
-export function targetPose(f, time = 0) {
+export const targetPose = (f, time = 0) => aimed(statePose(f, time), f.id, STATE_AIMS[f.state]);
+
+function statePose(f, time) {
   const breath = Math.sin(time * 0.07);
   switch (f.state) {
     case 'attack': return attackPose(f, currentMove(f));
@@ -162,8 +210,10 @@ export function targetPose(f, time = 0) {
 /** How fast the drawn pose should follow the target pose, per step. */
 export const followRate = f => (f.state === 'attack' ? 0.8 : f.state === 'hit' || f.state === 'block' ? 0.6 : 0.3);
 
-export const BONES = { thigh: 21.5, shin: 21.5, arm: 15.5, forearm: 16, torso: 25, neck: 14, shoulder: 9.5, pelvis: 5.5 };
+export const BONES = { thigh: 21.5, shin: 21.5, arm: 15.5, forearm: 16, torso: 25, neck: 11.6, shoulder: 9.5, pelvis: 5.5 };
 const STRETCH = 1.12;
+/** The heads are sculpted larger than they are drawn. At this size an adult is about seven heads tall. */
+export const headSize = id => SIZE[id] * (id === 'skarn' ? 0.84 : 0.77);
 export const SIZE = { tolliver: 1, skarn: 1.05, teresa: 0.94, joan: 0.97, michael: 1.07, pio: 1, patrick: 1.02, francis: 1 };
 
 const len = v => Math.hypot(v[0], v[1], v[2]);
@@ -203,7 +253,7 @@ export function solve(p, id) {
   const goal = { hf: [p.hfx, p.hfy, p.hfz], hb: [p.hbx, p.hby, p.hbz], ff: [p.ffx, p.ffy, p.ffz], fb: [p.fbx, p.fby, p.fbz] };
   const j = limbs(p.hx);
   [j.elbowF, j.handF] = solveLimb(j.shoulderF, goal.hf, B.arm, B.forearm, [-0.5, -1, -0.5]);
-  [j.elbowB, j.handB] = solveLimb(j.shoulderB, goal.hb, B.arm, B.forearm, [-0.5, -1, 0.6]);
+  [j.elbowB, j.handB] = solveLimb(j.shoulderB, goal.hb, B.arm, B.forearm, [-0.5 - p.lift * 0.5, -1 + p.lift * 1.3, 0.6]);
   [j.kneeF, j.ankleF] = solveLimb(j.pelvisF, goal.ff, B.thigh, B.shin, [1, 0.25, -0.15]);
   [j.kneeB, j.ankleB] = solveLimb(j.pelvisB, goal.fb, B.thigh, B.shin, [1, 0.25, 0.3]);
   const nod = p.lean * 0.5 + p.head;
@@ -216,6 +266,59 @@ export function solve(p, id) {
     }
   }
   return j;
+}
+
+// Hands and weapons
+
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = a => { const l = len(a); return l > 1e-6 ? a.map(v => v / l) : null; };
+/** The part of a that is square to the unit vector b, as a unit vector, or null. */
+const square = (a, b) => norm(along(a, b, -dot(a, b)));
+/** Turns the unit vector a toward b by at most limit. */
+function toward(a, b, limit) {
+  const angle = Math.acos(Math.max(-1, Math.min(1, dot(a, b)))), side = square(b, a);
+  if (angle <= limit || !side) return angle <= limit ? b : a;
+  return along(a.map(v => v * Math.cos(limit)), side, Math.sin(limit));
+}
+
+/** From the elbow to the wrist, and the middle of a closed grip from the wrist, along the palm and the fingers. */
+export const WRIST = 14.6, GRIP = [1.75, 4];
+/** How far a wrist bends, and how far the forearm turns from its rest when the elbow is bent. A straight arm turns further, from the shoulder. */
+export const BEND = 1.25, TWIST = 1.9;
+
+/** Which way a sword or a pole points. */
+export function weaponWay(p, kind) {
+  const a = kind === 'sword' ? p.weapon : Math.PI / 2 + 0.05 + p.roll - p.lean * 0.35 - p.staff;
+  return [Math.cos(a), Math.sin(a), 0];
+}
+
+/**
+ * Both hands of a solved pose: the wrist, the unit vectors palm, fingers and thumb, and for a hand with a weapon its grip,
+ * the way the weapon points and its edge. The thumb of a closed hand is on the side of the blade.
+ */
+export function solveHands(p, j, id) {
+  const out = {};
+  for (const [i, b] of [[0, 'F'], [1, 'B']]) {
+    const elbow = j['elbow' + b], arm = norm(sub(j['hand' + b], elbow)), wrist = along(elbow, arm, WRIST * SIZE[id]), kind = HANDS[id][i], right = b === 'B';
+    // With the arm at rest the thumb is on the side of the upper arm.
+    const rest = square(sub(j['shoulder' + b], elbow), arm) ?? square([0, 1, 0], arm) ?? [0, 0, 1];
+    if (kind === 'sword' || kind === 'staff') {
+      // The handle lies aslant in the hand, and the wrist bends, when the blade is not square to the forearm.
+      const way = weaponWay(p, kind), edge = square(along(along(arm, way, -dot(arm, way)), rest, -0.3), way) ?? [1, 0, 0];
+      const lean = Math.asin(Math.max(-1, Math.min(1, dot(arm, way)))), slant = Math.max(-0.35, Math.min(0.7, lean * 0.55));
+      const fingers = along(edge.map(v => v * Math.cos(slant)), way, Math.sin(slant)), thumb = along(way.map(v => v * Math.cos(slant)), edge, -Math.sin(slant));
+      const palm = right ? cross(thumb, fingers) : cross(fingers, thumb), grip = along(along(wrist, palm, GRIP[0] * SIZE[id]), fingers, GRIP[1] * SIZE[id]);
+      out[b] = { arm, rest, wrist, palm, fingers, thumb, way, edge, grip };
+      continue;
+    }
+    const want = ['palm', 'fingers'].map(n => [0, 1, 2].map(k => p[n + b + k])), given = Math.min(1, len(want[1]));
+    const fingers = toward(arm, norm(along(want[1], arm, 1 - given)) ?? arm, BEND);
+    const palm = square(want[0], fingers) ?? square([0, -1, 0], fingers) ?? [0, 0, right ? -1 : 1];
+    const upper = sub(j['shoulder' + b], elbow), straight = 1 - len(along(upper, arm, -dot(upper, arm))) / (BONES.arm * SIZE[id]);
+    const ease = square(rest, fingers) ?? rest, thumb = toward(ease, right ? cross(fingers, palm) : cross(palm, fingers), TWIST + Math.max(0, straight - 0.3) * 2);
+    out[b] = { arm, rest, wrist, palm: right ? cross(thumb, fingers) : cross(fingers, thumb), fingers, thumb };
+  }
+  return out;
 }
 
 /** The joint that strikes in a move, for the tests. */

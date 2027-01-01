@@ -1,9 +1,10 @@
 // The Archangel Michael: gold and silver armour, blue cloak, white wings, sandals and a sword of light.
 import { ball, chain, clamp, hoop, mix, mixColor, noise, noise2, rod, Sculpture, smooth } from './engine.mjs';
-import { cape, CAPE_REST, cuirass, face, FAIR, gold, GOLD, gown, hair, hand, leather, panel, PROP_REST, sandal, shortHair, SIDES, sign, skinOf, steel, sword } from './parts.mjs';
+import { cape, CAPE_REST, cuirass, gold, GOLD, gown, hand, leather, panel, PROP_REST, sandal, SIDES, sign, skinOf, steel, sword } from './parts.mjs';
+import { human, mane, scalpLine } from './head.mjs';
 import { LINKS, REST } from './rest.mjs';
 
-const BLUE = [0.08, 0.2, 0.62], skin = skinOf([[0.89, 0.66, 0.5], [0.76, 0.51, 0.38]]), blond = hair([0.5, 0.33, 0.13], [0.95, 0.8, 0.48]);
+const BLUE = [0.08, 0.2, 0.62], skin = skinOf([[0.89, 0.66, 0.5], [0.76, 0.51, 0.38]]);
 
 function body() {
   const s = new Sculpture(REST);
@@ -39,19 +40,18 @@ function body() {
   return s.mesh(0.5, LINKS);
 }
 
-function head() {
-  const s = new Sculpture({ head: REST.head });
-  face(s, { skin, soft: 0.25, brows: hair([0.45, 0.29, 0.12], [0.75, 0.55, 0.28], 0, 0.5), eyes: [0.15, 0.36, 0.62], nose: 0.95, neck: 4.5, lips: [0.66, 0.38, 0.32] });
-  shortHair(s, blond, { line: 5.2, thick: 0.9, back: -5 });
-  // Long locks, swept back.
-  for (let i = 0; i < 17; i++) {
-    const a = 1.25 + (i / 16) * (Math.PI * 2 - 2.5), x = Math.cos(a), z = Math.sin(a), n = noise(i * 1.7, 4, 2), side = Math.abs(z);
-    s.add('head', chain([[x * 4.8 - 0.8, 6, z * 4.2, 1.6], [x * 6.4 - 1.6, 1.8, z * 5.9, 1.5], [x * 6.6 - 2.3 - n, -4, z * 6.1, 1.35], [x * 7.6 - 2.5 - n * 2, -9 - n * 3, z * (6.4 + n), 0.95], [x * 8.6 - 3.4, -13 - n * 3, z * 7.4, 0.12]]), blond, 0.35 + side * 0.1);
-  }
-  for (let i = 0; i < 6; i++) s.add('head', chain([[3.6, 6.4, (i - 2.5) * 1.3, 1.1], [1.5, 7.9, (i - 2.5) * 1.35, 1.05], [-3, 7.9, (i - 2.5) * 1.5, 1]]), blond, 0.5);
-  s.add('head', hoop([-1, 4.9, 0], 6.55, 0.42, 1.03, 0.95, -0.05), gold, 0.12);
-  return s.mesh(0.27, null);
-}
+const { head, hair } = human({
+  jaw: 1.05, chin: 1.3, cheekbones: 1.2, brow: 1.1, frown: 0.5, neck: 4.5, gaunt: 0.2, tone: [[0.86, 0.68, 0.58], [0.79, 0.57, 0.47]],
+  eyes: { open: 1, tilt: 0.09, color: [0.2, 0.42, 0.68] }, nose: { length: 0, width: 0.95, bridge: 0.15, tip: 0.95, out: 0.05 }, lips: { full: 1, color: [0.68, 0.42, 0.37] },
+}, {
+  origin: REST.head.origin, rest: REST.head,
+  // Long hair, swept back from the forehead to the shoulders.
+  scalp: { line: scalpLine(0.3, -5), thick: 0.8, mass: mane(-10.5, { front: y => mix(-0.4, 0.6, smooth(-8, 2, y)), wide: 5.9, deep: 7.4, flare: 1.1 }), roots: [0.36, 0.25, 0.13], colors: [[0.42, 0.29, 0.14], [0.9, 0.74, 0.46]], count: 4000,
+    flow: ([x, y, z]) => { const b = smooth(-5, 2, x) * smooth(0.5, 4.5, y); return [mix(-0.12, -1, b), mix(-1, 0.05, b), (z < 0 ? -1 : 1) * 0.3 * b]; },
+    length: ([x, y]) => 9 + Math.max(0, x) * 0.8 + y * 0.3, lift: t => 0.08 + 0.4 * t, steps: 11, width: 0.18, wave: 0.7, seed: 6, free: 0.55 },
+  brow: { colors: [[0.34, 0.22, 0.1], [0.62, 0.45, 0.24]], thick: 1 },
+  extra: s => s.add('head', hoop([-1, 4.9, 0], 7.35, 0.3, 1.0, 0.85, -0.05), gold, 0.1),
+});
 
 // Each wing is sculpted once, upright, and turned by its own bone.
 const WING_REST = Object.fromEntries([['F', -1], ['B', 1]].map(([b, q]) => ['wing' + b, { origin: [-90, 0, q * 40], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }]));
@@ -80,7 +80,7 @@ function wing(b) {
   }
   const down = { color: (x, y, z) => mixColor([0.8, 0.83, 0.9], [1, 1, 0.98], noise(x * 1.5, y * 1.5, z * 1.5)), bump: (x, y, z) => (noise2(x * 1.2, y * 1.2, z * 1.2) - 0.5) * 0.5, rough: 0.8, kind: 4 };
   s.add(on, chain(Array.from({ length: 12 }, (_, i) => [...bow(i / 11), q * 1.2, 2.5 - i * 0.12])), down, 0.5);
-  return s.mesh(0.42, null);
+  return s.mesh(0.5, null);
 }
 
 const kilt = (a, v) => {
@@ -92,7 +92,8 @@ const LIGHT = { color: [1, 0.86, 0.4], glow: 1, rough: 0.2 };
 export const rest = { ...REST, ...CAPE_REST, sword: PROP_REST.sword, ...WING_REST };
 export const pieces = {
   body: [body],
-  detail: [head, ...SIDES.flatMap(b => [() => hand(b, { style: skin, shape: b === 'B' ? 'fist' : 'open', turn: b === 'B' ? Math.PI / 2 : 0.9, bare: 12 }), () => sandal(b, skin), () => wing(b)]), () => sword({ length: 43, blade: LIGHT })],
+  detail: [head, ...SIDES.flatMap(b => [() => hand(b, { style: skin, shape: b === 'B' ? 'grip' : 'open', bare: 12 }), () => sandal(b, skin), () => wing(b)]), () => sword({ length: 43, blade: LIGHT })],
+  hair: [hair],
   cloth: [() => gown({ length: 15, flare: 3.4, color: kilt, pleats: 22, deep: 0.35, width: 6.9, rows: 60 }), () => panel({ color: sash, length: 27, width: 4.4, out: 8.4 }),
     () => cape({ length: 56, width: 10, spread: 9, color: (z, v) => (v > 0.965 || Math.abs(z) > 0.965 ? GOLD : mixColor(BLUE, [0.04, 0.1, 0.4], noise2(z * 3, v * 5, 1) * 0.6)) })],
 };

@@ -1,9 +1,10 @@
 // Saint Francis: brown habit, rope belt, sandals, short beard and a dove on his shoulder.
 import { ball, chain, mixColor, noise, rod, Sculpture } from './engine.mjs';
-import { bareLegs, beard, cloth, face, gown, hair, hand, robe, rope, sandal, shortHair, SIDES, skinOf, TAN } from './parts.mjs';
+import { bareLegs, cloth, gown, hand, robe, rope, sandal, SIDES, skinOf, TAN } from './parts.mjs';
+import { beardLine, comb, human, JAW, scalpLine, whiskers } from './head.mjs';
 import { LINKS, REST } from './rest.mjs';
 
-const HABIT = [0.47, 0.29, 0.17], skin = skinOf(TAN, 0.15), brown = hair([0.15, 0.08, 0.04], [0.42, 0.25, 0.13]);
+const HABIT = [0.47, 0.29, 0.17], skin = skinOf(TAN, 0.15);
 
 function body() {
   const s = new Sculpture(REST), wool = cloth(HABIT), sleeves = cloth(HABIT, { across: 0.13, down: 0.4, depth: 1.8, shift: 4 });
@@ -12,13 +13,12 @@ function body() {
   return s.mesh(0.6, LINKS);
 }
 
-function head() {
-  const s = new Sculpture({ head: REST.head });
-  face(s, { skin, soft: 0.5, brows: hair([0.18, 0.1, 0.05], [0.42, 0.25, 0.13], 0, 0.4), eyes: [0.34, 0.2, 0.1], smile: 0.9, nose: 1 });
-  beard(s, hair([0.15, 0.08, 0.04], [0.42, 0.25, 0.13], 0, 0.6), { size: 0.72 });
-  shortHair(s, brown, { line: 5.6, thick: 0.75 });
-  return s.mesh(0.22, null);
-}
+const BROWN = [[0.13, 0.075, 0.045], [0.4, 0.25, 0.15]];
+const { head, hair: locks } = human({ smile: 0.9, age: 0.12, lips: { full: 0.82, color: [0.62, 0.36, 0.31] }, eyes: { color: [0.36, 0.22, 0.12] } }, {
+  origin: REST.head.origin, rest: REST.head,
+  scalp: { line: scalpLine(0), thick: 0.5, roots: [0.16, 0.1, 0.07], colors: BROWN, count: 5200, flow: comb(), length: 2, lift: t => 0.05 + 0.25 * t, steps: 5, width: 0.095, seed: 3 },
+  beard: { line: beardLine(0), thick: 0.16, roots: [0.3, 0.2, 0.15], colors: BROWN, count: 3600, flow: whiskers, length: 0.85, lift: t => 0.03 + 0.24 * t, steps: 4, width: 0.085, seed: 4, ...JAW },
+});
 
 /** A dove, sitting on the shoulder on the camera's side. */
 function dove() {
@@ -44,6 +44,7 @@ const WHITE = [[0.56, 0.52, 0.45], [0.95, 0.92, 0.84]];
 export const rest = REST;
 export const pieces = {
   body: [body],
-  detail: [head, ...SIDES.flatMap(b => [() => hand(b, { style: skin, turn: b === 'F' ? 0.5 : -0.5 }), () => sandal(b, skin)]), () => rope(0, WHITE), () => rope(1, WHITE), () => rope(2, WHITE), dove],
+  detail: [head, ...SIDES.flatMap(b => [() => hand(b, { style: skin }), () => sandal(b, skin)]), () => rope(0, WHITE), () => rope(1, WHITE), () => rope(2, WHITE), dove],
+  hair: [locks],
   cloth: [() => gown({ length: 38, color: () => HABIT })],
 };
