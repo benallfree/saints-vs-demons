@@ -104,7 +104,9 @@ same picture.
 - `src/render/` draws the match with three.js. `poses.js` holds the fighters' poses, and `stages/` the stages.
 - `src/characters/` is the character browser. `moves.js` records the moves, `camera.js` has the views and the page address, and
   `browser.js` draws the page. `src/start.js` starts either this or the game.
-- `src/sound.js` makes the sound effects and starts the music.
+- `src/sound.js` starts the music and the sound effects. It makes simple effects itself when the recordings don't load.
+- `src/sfx/` is the sound effects. `choose.js` chooses the recordings for each event and how loud they are, and `player.js`
+  plays them. `assets/sfx/effects.mp3` holds the recordings (1.8 MB).
 - `src/music/` is the music. `score.js` holds the notes, `cue.js` chooses what to play at each point of a match, and
   `player.js` plays it. `assets/music/samples.mp3` holds the recorded instruments (3.2 MB).
 
@@ -122,10 +124,30 @@ The score is original. To change it, edit `src/music/score.js` and reload the pa
 To change which recordings it uses, edit `tools/music/library.mjs` and run `npm run music`. This needs ffmpeg, and it
 downloads the recordings to `build/vsco2/` the first time (150 MB).
 
+## Sound effects
+
+To hear each effect, run `npm start` and open http://localhost:5180/sounds.html. The page plays the recordings next to the
+sounds the game makes without them.
+
+To change which recordings a move uses or how loud they are, edit `src/sfx/choose.js` and reload the page.
+
+To add or replace recordings, edit `tools/sfx/library.mjs` and run `npm run sfx`. This needs ffmpeg, and it downloads the
+recordings to `build/sfx/` the first time (38 MB).
+
 ## Credits
+
+The sound effects are recordings by these authors. `assets/sfx/CREDITS.md` says which sounds are whose, and the license
+texts are next to it.
+
+- "[Oculus Audio Pack 01](https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/)" by Oculus VR, LLC,
+  © 2015, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The recordings were cut, filtered and
+  changed in volume.
+- [Kenney](https://kenney.nl), rubberduck, Ben Burnes, pauliuw and [Versilian Studios](https://github.com/sgossner/VCSL),
+  under CC0 1.0.
+- National Park Service and U.S. Fish & Wildlife Service, in the public domain.
 
 The instruments in the music are recordings from [VSCO 2: Community Edition](https://versilian-studios.com/vsco-community/)
 by Versilian Studios (Sam Gossner) and Ivy Audio (Simon Dalzell). They are in the public domain under CC0 1.0. The license
 text is in `assets/music/LICENSE-VSCO2.txt`.
 
-All models and sound effects are made by the code in this repository. The fighters are described in `tools/sculpt/`. After changing them, run `npm run bake` and reload the page. three.js is the only dependency (MIT license).
+All models are made by the code in this repository. The fighters are described in `tools/sculpt/`. After changing them, run `npm run bake` and reload the page. three.js is the only dependency (MIT license).

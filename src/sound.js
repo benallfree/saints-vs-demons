@@ -1,22 +1,29 @@
-// The sound effects are made here with Web Audio. The music is in src/music/.
+// Starts the music in src/music/ and the recorded sound effects in src/sfx/. If the effects don't load, it makes simple ones itself.
 import { cue } from './music/cue.js';
 import { Music } from './music/player.js';
+import { Effects } from './sfx/player.js';
 
 const MUSIC = 0.5, MUSIC_PAUSED = 0.12;
 /** How far the music dips under an effect, as a share of its volume. */
 const DUCK = { hit: 0.6, ko: 0.35, thud: 0.7, block: 0.75, shot: 0.75 };
+
+/** The bytes of a file in assets/. They load while the menu is up, and nothing waits for them. */
+function load(file) {
+  const bytes = fetch(new URL(`../assets/${file}`, import.meta.url), { priority: 'low' }).then(r => {
+    if (!r.ok) throw new Error(`${file} gave status ${r.status}`);
+    return r.arrayBuffer();
+  });
+  bytes.catch(() => {});
+  return bytes;
+}
 
 export class Sound {
   constructor() {
     this.ctx = null;
     this.muted = false;
     this.playing = {};
-    // Loads while the menu is up. Nothing waits for it, and without it the game has no music.
-    this.samples = fetch(new URL('../assets/music/samples.mp3', import.meta.url), { priority: 'low' }).then(r => {
-      if (!r.ok) throw new Error(`samples.mp3 gave status ${r.status}`);
-      return r.arrayBuffer();
-    });
-    this.samples.catch(() => {});
+    this.samples = load('music/samples.mp3');
+    this.recordings = load('sfx/effects.mp3');
   }
 
   /** Browsers only allow sound after a key press or click. */
@@ -31,6 +38,7 @@ export class Sound {
       this.musicBus.gain.value = MUSIC;
       this.musicBus.connect(this.master);
       this.music = new Music(this.ctx, this.musicBus, this.samples);
+      this.effects = new Effects(this.ctx, this.out, this.recordings);
       const size = this.ctx.sampleRate;
       this.noise = this.ctx.createBuffer(1, size, size);
       const data = this.noise.getChannelData(0);
@@ -45,7 +53,9 @@ export class Sound {
     if (this.master) this.master.gain.value = this.muted ? 0 : 0.55;
   }
 
+  /** Lowers the music for the pause menu, or raises it again. Both end the sounds of the match. */
   quiet(on) {
+    this.effects?.hush();
     if (this.musicBus) this.musicBus.gain.setTargetAtTime(on ? MUSIC_PAUSED : MUSIC, this.ctx.currentTime, 0.1);
   }
 
@@ -90,9 +100,16 @@ export class Sound {
     }
   }
 
-  event(e) {
+  /** Plays the sound of an event. `m` is the match it belongs to, and menu sounds have none. */
+  event(e, m) {
     if (!this.ctx) return;
     if (DUCK[e.type]) this.music.duck(DUCK[e.type]);
+    if (this.effects.ready) this.effects.event(e, m);
+    else this.simple(e);
+  }
+
+  /** The sounds made from tones and noise, for when the recordings haven't loaded. */
+  simple(e) {
     switch (e.type) {
       case 'swing':
         if (e.special && e.id === 'skarn') {

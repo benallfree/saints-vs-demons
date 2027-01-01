@@ -103,17 +103,17 @@ function startMove(m, f, name) {
   f.buffered = null;
   if (!f.y) f.vx = 0;
   if (name === 'special') f.crouching = false;
-  m.events.push({ type: 'swing', x: f.x, y: f.y + 60, heavy: !!data(f).moves[name].heavy, special: name === 'special', id: f.id });
+  m.events.push({ type: 'swing', x: f.x, y: f.y + 60, heavy: !!data(f).moves[name].heavy, special: name === 'special', id: f.id, move: name });
 }
 
 function teleport(m, i) {
   const f = m.fighters[i], other = m.fighters[1 - i];
   const side = other.x >= f.x ? 1 : -1, inside = x => x >= WALL && x <= STAGE_W - WALL;
-  m.events.push({ type: 'vanish', x: f.x, y: 45 });
+  m.events.push({ type: 'vanish', x: f.x, y: 45, id: f.id });
   // With a wall behind the opponent there is no room, so the fighter comes back in front.
   f.x = other.x + 38 * (inside(other.x + 38 * side) ? side : -side);
   f.facing = other.x > f.x ? 1 : -1;
-  m.events.push({ type: 'vanish', x: f.x, y: 45 });
+  m.events.push({ type: 'vanish', x: f.x, y: 45, id: f.id, back: true });
 }
 
 function readInput(f, raw) {
@@ -182,7 +182,7 @@ function updateFighter(m, i) {
       f.vy = d.jump;
       f.vx = f.jumpDir * (f.jumpDir === f.facing ? d.jumpForward : d.jumpBack);
       f.y = 0.01;
-      m.events.push({ type: 'jump', x: f.x, y: 0 });
+      m.events.push({ type: 'jump', x: f.x, y: 0, id: f.id });
     }
   } else if (f.state === 'air') {
     if (f.buffered && f.buffered.name !== 'SP' && !f.airUsed) {
@@ -230,7 +230,7 @@ function updateAttack(m, i) {
     f.fired = true;
     const at = place(mv.shot.from, f.x, f.y, f.facing);
     m.shots.push({ owner: i, x: at.x, y: at.y, facing: f.facing, t: 0, spec: mv.shot });
-    m.events.push({ type: 'shot', x: at.x, y: at.y, look: mv.shot.look });
+    m.events.push({ type: 'shot', x: at.x, y: at.y, look: mv.shot.look, id: f.id });
   }
   if (f.t >= mv.startup + mv.active + mv.recovery) {
     if (mv.air || f.y > 0) enter(f, 'air');
@@ -250,11 +250,11 @@ function moveFighter(m, i) {
       f.y = f.vy = f.vx = 0;
       if (f.state === 'launched') {
         enter(f, 'down');
-        m.events.push({ type: 'thud', x: f.x, y: 0 });
+        m.events.push({ type: 'thud', x: f.x, y: 0, id: f.id });
       } else {
         enter(f, 'landing');
         f.crouching = false;
-        m.events.push({ type: 'land', x: f.x, y: 0 });
+        m.events.push({ type: 'land', x: f.x, y: 0, id: f.id });
       }
     }
   }
@@ -287,12 +287,12 @@ export function blocks(f, attackerX, level) {
   return level === 'mid' || (level === 'low' ? low : !low);
 }
 
-function applyHit(m, i, spec, at, blocked, fromShot) {
+function applyHit(m, i, spec, at, blocked, fromShot, move) {
   const f = m.fighters[i], attacker = m.fighters[1 - i];
   const dir = at.dir;
   if (!fromShot) attacker.touched = true;
   m.stop = Math.max(m.stop, spec.stop);
-  const event = { x: at.x, y: at.y, heavy: !!spec.heavy, target: i };
+  const event = { x: at.x, y: at.y, heavy: !!spec.heavy, target: i, id: attacker.id, move };
 
   const cornered = f.x <= WALL + 1 || f.x >= STAGE_W - WALL - 1;
   const shove = blocked ? spec.push * 0.85 : spec.push;
@@ -337,7 +337,8 @@ function resolveHits(m) {
     if (!hurt) return;
     const lo = Math.max(attackBox.x, hurt.x), hi = Math.min(attackBox.x + attackBox.w, hurt.x + hurt.w);
     const at = { x: (lo + hi) / 2, y: attackBox.y + attackBox.h / 2, dir };
-    found.push({ target, spec, at, blocked: blocks(f, attackerX, spec.level), shot });
+    const move = shot ? 'special' : m.fighters[1 - target].move;
+    found.push({ target, spec, at, blocked: blocks(f, attackerX, spec.level), shot, move });
   };
   m.fighters.forEach((f, i) => {
     const b = hitBox(f);
@@ -356,7 +357,7 @@ function resolveHits(m) {
     if (h.shot) m.shots.splice(m.shots.indexOf(h.shot), 1);
     if (taken.has(h.target)) continue;
     taken.add(h.target);
-    applyHit(m, h.target, h.spec, h.at, h.blocked, !!h.shot);
+    applyHit(m, h.target, h.spec, h.at, h.blocked, !!h.shot, h.move);
   }
 }
 

@@ -377,7 +377,7 @@ function tick() {
   stepMatch(m, game.ais.map((ai, i) => (ai ? aiInput(ai, m, i) : person[i])));
   view.step(m);
   if (game.mode !== 'title') {
-    m.events.forEach(e => sound.event(e));
+    m.events.forEach(e => sound.event(e, m));
     trackCombos(m);
   }
   if (game.mode === 'demo') {

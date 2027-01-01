@@ -22,8 +22,16 @@ export function pick(instrument, note) {
   return { takes, shift: note - root };
 }
 
+/** The second at which a sample file's first click sounds. MP3 decoders differ, so the files begin with a click at a known time. */
+export function clickAt(buffer) {
+  const head = buffer.getChannelData(0).subarray(0, Math.round(buffer.sampleRate * 0.25));
+  let top = 0;
+  for (let i = 1; i < head.length; i++) if (Math.abs(head[i]) > Math.abs(head[top])) top = i;
+  return top / buffer.sampleRate;
+}
+
 /** The sound of a large stone room: two seconds of fading noise that gets darker. */
-function room(ctx) {
+export function room(ctx) {
   const length = Math.round(ctx.sampleRate * 2.2), buffer = ctx.createBuffer(2, length, ctx.sampleRate);
   for (let c = 0; c < 2; c++) {
     const d = buffer.getChannelData(c);
@@ -52,11 +60,7 @@ export class Music {
     this.wanted = null;
     this.buffer = null;
     this.ready = file.then(bytes => ctx.decodeAudioData(bytes)).then(buffer => {
-      // See the click in tools/music/build.mjs.
-      const head = buffer.getChannelData(0).subarray(0, Math.round(buffer.sampleRate * 0.25));
-      let top = 0;
-      for (let i = 1; i < head.length; i++) if (Math.abs(head[i]) > Math.abs(head[top])) top = i;
-      this.delay = top / buffer.sampleRate - CLICK;
+      this.delay = clickAt(buffer) - CLICK;
       this.buffer = buffer;
       if (this.wanted) this.play(...this.wanted);
     }).catch(e => console.warn(`The game has no music: ${e.message}`));
