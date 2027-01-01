@@ -12,6 +12,8 @@ const HURRIED = new Set(['attack', 'block', 'hit', 'launched']);
 const clamp01 = k => Math.max(0, Math.min(1, k));
 /** The angle of the body at a point of the turn: 0 faces right, and half a circle faces left. */
 export const yawAt = turn => Math.PI * turn * turn * (3 - 2 * turn);
+/** Where a point of the fighter's own frame is on the stage. body has the yaw. */
+export const onStage = ([x, y, z], f, { yaw }) => [f.x + x * Math.cos(yaw) - z * Math.sin(yaw), f.y + y, x * Math.sin(yaw) + z * Math.cos(yaw)];
 /** Moves a turn from 0 (right) or 1 (left) on toward the side that is faced now. */
 export const turnOn = (turn, facing, steps) => clamp01(turn + (facing < 0 ? 1 : -1) / steps);
 

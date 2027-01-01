@@ -132,7 +132,7 @@ export class View {
     }
     for (const v of this.fighters) v.flash = Math.max(0, v.flash - 0.22);
     if (this.wolf && !m.stop) this.moveWolf(m);
-    this.effects.step(m, this.fighters.map(v => v.body.pose));
+    this.effects.step(m, this.fighters.map(v => v.body));
     this.follow(m);
   }
 

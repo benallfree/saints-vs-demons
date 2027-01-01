@@ -1,6 +1,7 @@
 // What the saints' special moves leave in the air and on the floor.
 import { currentMove } from '../../sim/match.js';
 import { SIZE, solve, solveHands } from '../poses.js';
+import { onStage } from '../turning.js';
 import { Fluid, MIST, MIST_SETTINGS } from './fluid.js';
 import { BEAM, EMBER, FEATHER, GLINT } from './particles.js';
 import { Trail } from './trail.js';
@@ -48,9 +49,9 @@ export class Saints {
   }
 
   /** Mist from the whole body. */
-  body(f, pose, thick, width, push = [0, 0]) {
+  body(f, own, thick, width, push = [0, 0]) {
     this.around(f.x);
-    const j = solve(pose, f.id), at = p => [f.x + f.facing * p[0], Math.max(2, f.y + p[1])];
+    const j = solve(own.pose, f.id), at = p => { const [x, y] = onStage(p, f, own); return [x, Math.max(2, y)]; };
     const line = (a, b, w) => this.mist.add(at(j[a]), at(j[b]), w * width, 0, thick, ...push);
     line('hip', 'chest', 10);
     line('head', 'head', 8);
@@ -63,23 +64,23 @@ export class Saints {
   }
 
   /** Both ends of the blade. */
-  blade(f, pose) {
+  blade(f, { pose, yaw }) {
     const { grip, way } = solveHands(pose, solve(pose, f.id), f.id).B, size = SIZE[f.id];
-    return [6, 42].map(d => [f.x + f.facing * (grip[0] + way[0] * d * size), f.y + grip[1] + way[1] * d * size, grip[2] + way[2] * d * size]);
+    return [6, 42].map(d => onStage(grip.map((v, i) => v + way[i] * d * size), f, { yaw }));
   }
 
-  step(f, pose, shot, stop, lamp) {
+  step(f, body, shot, stop, lamp) {
     const mv = f.move === 'special' ? currentMove(f) : null, running = mv && f.t >= mv.startup && f.t < mv.startup + mv.active && !f.touched;
     if (!stop) {
-      if (mv) this[f.id]?.(f, pose, mv, running, lamp);
+      if (mv) this[f.id]?.(f, body, mv, running, lamp);
       if (shot) this.flying(shot, lamp);
     }
-    if (!stop || f.id !== 'michael') this.trail.step(f.id === 'michael' && mv && f.t > mv.startup - 6 && f.t < mv.startup + mv.active + 4 ? this.blade(f, pose) : null);
+    if (!stop || f.id !== 'michael') this.trail.step(f.id === 'michael' && mv && f.t > mv.startup - 6 && f.t < mv.startup + mv.active + 4 ? this.blade(f, body) : null);
     this.mist.step(stop ? 0.4 : 1, LASTING);
   }
 
-  joan(f, pose, mv, running, lamp) {
-    const [from, to] = this.blade(f, pose), part = f.t - mv.startup;
+  joan(f, body, mv, running, lamp) {
+    const [from, to] = this.blade(f, body), part = f.t - mv.startup;
     if (part > -8 && part < mv.active + 4) {
       // A glint runs along the blade, and the edge catches the light.
       const k = ((part + 8) % 14) / 14, mid = from.map((v, i) => v + (to[i] - v) * k), half = from.map((v, i) => (v + to[i]) / 2);
@@ -88,21 +89,21 @@ export class Saints {
       lamp(mid[0], mid[1], 30, 0xdfe8ff, 50);
     }
     if (!running) return;
-    const j = solve(pose, f.id);
+    const j = solve(body.pose, f.id);
     for (const s of ['F', 'B']) {
       const foot = j['ankle' + s];
       if (foot[1] > 5.5) continue;
-      const x = f.x + f.facing * (foot[0] - 4);
+      const x = onStage(foot, f, body)[0] - f.facing * 4;
       this.ground.dust(x, { count: 2, wide: 5, push: -f.facing * 1.1, strong: 1.7, size: 1.35 });
       this.ground.bits(x, 5, { push: -f.facing * 2, strong: 1.15, wide: 3 });
     }
   }
 
-  michael(f, pose, mv, running, lamp) {
+  michael(f, body, mv, running, lamp) {
     const flying = f.t >= mv.startup && f.y > 0 && f.vy > -2;
     if (f.t > mv.startup - 5 && (flying || f.t <= mv.startup)) {
-      this.body(f, pose, flying ? 0.62 : 0.4, 0.85, [f.facing * 0.8, flying ? 0.6 : 0.3]);
-      const [from, to] = this.blade(f, pose);
+      this.body(f, body, flying ? 0.62 : 0.4, 0.85, [f.facing * 0.8, flying ? 0.6 : 0.3]);
+      const [from, to] = this.blade(f, body);
       this.mist.add(from, to, [3, 4], 0, 0.9, f.facing * 1.5, 1.5);
       lamp(f.x + f.facing * 14, f.y + 70, 36, 0xffd488, 190);
       for (let i = 0; i < 2; i++) this.mote(f.x + any(-16, 16), f.y + any(5, 80), [1.3, 0.85, 0.3]);
@@ -122,11 +123,11 @@ export class Saints {
     this.particles.add(EMBER, [x, y, any(-18, 24)], [any(-0.4, 0.4), any(-0.1, 0.5), 0], { life: any(24, 50), size: any(2, 4.5), color, drag: 0.96, wander: 0.05, grow: 0.5, alpha: 0.8 });
   }
 
-  pio(f, pose, mv, running, lamp) {
+  pio(f, body, mv, running, lamp) {
     const [gone] = mv.hidden, going = f.t >= gone - 4 && f.t < gone + 2, coming = f.t >= mv.teleport && f.t < mv.hidden[1] + 2;
     if (!going && !coming) return;
     const x = f.x;
-    this.body(f, pose, going ? 0.62 : 0.55, 1.1, [0, going ? 0.9 : 0.2]);
+    this.body(f, body, going ? 0.62 : 0.55, 1.1, [0, going ? 0.9 : 0.2]);
     lamp(x, 55, 36, 0xffdca0, 230);
     for (let i = 0; i < 4; i++) this.mote(x + any(-16, 16), any(4, 88), [1.2, 0.85, 0.45]);
   }

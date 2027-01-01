@@ -1,6 +1,7 @@
 // Skarn's Cinder Rush: he burns while he runs, and leaves a trail of flames on the floor.
 import { currentMove } from '../../sim/match.js';
 import { solve } from '../poses.js';
+import { onStage } from '../turning.js';
 import { EMBER, FLASH } from './particles.js';
 import { FIRE, FIRE_SETTINGS, Fluid } from './fluid.js';
 
@@ -40,7 +41,7 @@ export class Rush {
   }
 
   /** One step. lamp is called with the place, the color and the strength of the light. */
-  step(f, pose, stop, lamp) {
+  step(f, body, stop, lamp) {
     const mv = f.move === 'special' ? currentMove(f) : null, dt = stop ? 0.35 : 1, { fluid } = this;
     const end = mv ? mv.startup + mv.active : 0, running = mv && f.t >= mv.startup && f.t < end && !f.touched;
     const want = !mv ? 0 : f.t < mv.startup ? 0.15 + 0.85 * (f.t / mv.startup) : running ? 1 : 0;
@@ -51,7 +52,7 @@ export class Rush {
 
     const { heat } = this;
     if (heat > 0.1) {
-      const j = solve(pose, f.id), at = (p, back = 0, up = 0) => [f.x + f.facing * (p[0] - back), Math.max(2, f.y + p[1] + up)];
+      const j = solve(body.pose, f.id), at = (p, back = 0) => { const [x, y] = onStage(p, f, body); return [x - f.facing * back, Math.max(2, y)]; };
       const push = running ? f.facing * 2.9 : 0, hot = 0.35 + 0.8 * heat, grow = 0.55 + 0.45 * heat;
       const line = (a, b, back, width, h = 1) => fluid.add(at(a, back), at(b, back), [width].flat().map(w => w * grow), hot * h, 0, push, running ? 0.5 : 1.1);
       line(j.hip, j.chest, 8, [9, 8]);

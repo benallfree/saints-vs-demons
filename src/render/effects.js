@@ -142,14 +142,14 @@ export class Effects {
     }
   }
 
-  /** One simulation step. poses are the poses of both fighters. */
-  step(m, poses) {
+  /** One simulation step. bodies has the pose and the yaw of both fighters. */
+  step(m, bodies) {
     const stop = m.stop > 0;
     this.lamp.intensity *= 0.8;
     if (this.lamp.intensity < 1) this.lamp.intensity = 0;
     m.fighters.forEach((f, i) => {
-      if (f.id === 'skarn') this.rush.step(f, poses[i], stop, this.shine);
-      else this.saints.step(f, poses[i], m.shots.find(s => s.owner === i), stop, this.shine);
+      if (f.id === 'skarn') this.rush.step(f, bodies[i], stop, this.shine);
+      else this.saints.step(f, bodies[i], m.shots.find(s => s.owner === i), stop, this.shine);
     });
     this.shots.step(m.shots[0]);
     // The lava throws embers into the air.
