@@ -33,7 +33,7 @@ export const isActive = f => {
 function newFighter(id, side) {
   return {
     id, x: STAGE_W / 2 + (side ? 62 : -62), y: 0, vx: 0, vy: 0, facing: side ? -1 : 1,
-    state: 'idle', t: 0, move: null, crouching: false, touched: false, fired: false, airUsed: false, jumpDir: 0,
+    state: 'idle', t: 0, move: null, crouching: false, touched: false, fired: false, airUsed: false, jumpDir: 0, lag: 0,
     hp: FIGHTERS[id].health, stun: 0, slide: 0, ko: false, combo: 0, comboDamage: 0,
     held: 0, history: [], buffered: null, bufferAge: 0, wins: 0,
   };
@@ -72,6 +72,8 @@ export const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.
 
 export function hurtBoxes(f) {
   if (UNTOUCHABLE.has(f.state) || f.ko) return [];
+  const hidden = currentMove(f)?.hidden;
+  if (hidden && f.t >= hidden[0] && f.t < hidden[1]) return [];
   const sets = data(f).hurt;
   const set = f.y > 0 ? sets.air : f.crouching ? sets.crouch : sets.stand;
   return set.map(b => place(b, f.x, f.y, f.facing));
@@ -102,6 +104,16 @@ function startMove(m, f, name) {
   if (!f.y) f.vx = 0;
   if (name === 'special') f.crouching = false;
   m.events.push({ type: 'swing', x: f.x, y: f.y + 60, heavy: !!data(f).moves[name].heavy, special: name === 'special', id: f.id });
+}
+
+function teleport(m, i) {
+  const f = m.fighters[i], other = m.fighters[1 - i];
+  const side = other.x >= f.x ? 1 : -1, inside = x => x >= WALL && x <= STAGE_W - WALL;
+  m.events.push({ type: 'vanish', x: f.x, y: 45 });
+  // With a wall behind the opponent there is no room, so the fighter comes back in front.
+  f.x = other.x + 38 * (inside(other.x + 38 * side) ? side : -side);
+  f.facing = other.x > f.x ? 1 : -1;
+  m.events.push({ type: 'vanish', x: f.x, y: 45 });
 }
 
 function readInput(f, raw) {
@@ -186,7 +198,10 @@ function updateFighter(m, i) {
     if (f.state === 'block') f.crouching = !!(f.held & DOWN);
     if (--f.stun <= 0) backToFree(m, i);
   } else if (f.state === 'landing') {
-    if (f.t >= LANDING) backToFree(m, i);
+    if (f.t >= LANDING + f.lag) {
+      f.lag = 0;
+      backToFree(m, i);
+    }
   } else if (f.state === 'down') {
     if (!f.ko && f.t >= DOWN_STEPS) enter(f, 'getup');
   } else if (f.state === 'getup') {
@@ -203,14 +218,22 @@ function updateAttack(m, i) {
   const f = m.fighters[i], mv = currentMove(f);
   if (mv.cancel && f.touched && !f.y && f.buffered?.name === 'SP' && canSpecial(m, i)) return startMove(m, f, 'special');
   if (mv.rush) f.vx = isActive(f) && !f.touched ? mv.rush * f.facing : 0;
+  if (mv.teleport === f.t) teleport(m, i);
+  if (mv.rise && f.t === mv.startup) {
+    f.y = 0.01;
+    f.vy = mv.rise.up;
+    f.vx = mv.rise.forward * f.facing;
+    f.airUsed = true;
+    f.lag = mv.lag;
+  }
   if (mv.shot && f.t >= mv.startup && !f.fired) {
     f.fired = true;
     const at = place(mv.shot.from, f.x, f.y, f.facing);
     m.shots.push({ owner: i, x: at.x, y: at.y, facing: f.facing, t: 0, spec: mv.shot });
-    m.events.push({ type: 'shot', x: at.x, y: at.y });
+    m.events.push({ type: 'shot', x: at.x, y: at.y, look: mv.shot.look });
   }
   if (f.t >= mv.startup + mv.active + mv.recovery) {
-    if (mv.air) enter(f, 'air');
+    if (mv.air || f.y > 0) enter(f, 'air');
     else backToFree(m, i);
   }
 }
@@ -287,10 +310,12 @@ function applyHit(m, i, spec, at, blocked, fromShot) {
     const damage = Math.round(spec.damage * Math.max(0.5, 1 - 0.1 * (f.combo - 1)));
     f.comboDamage = f.combo === 1 ? damage : f.comboDamage + damage;
     f.hp = Math.max(0, f.hp - damage);
+    if (spec.heal && !attacker.ko) attacker.hp = Math.min(data(attacker).health, attacker.hp + spec.heal);
     m.events.push({ ...event, type: 'hit', damage });
   }
 
   f.ko = f.hp <= 0;
+  f.lag = 0;
   if (f.ko || (!blocked && (spec.knockdown || f.y > 0))) {
     enter(f, 'launched');
     f.crouching = false;
