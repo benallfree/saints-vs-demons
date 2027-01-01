@@ -8,7 +8,7 @@
 
 const box = (x, y, w, h) => ({ x, y, w, h });
 
-const light = { stun: 14, blockStun: 10, push: 2.6, stop: 6, cancel: true };
+const light = { stun: 14, blockStun: 10, push: 2.3, stop: 6, cancel: true };
 const heavy = { stun: 20, blockStun: 15, push: 4.6, stop: 10, heavy: true };
 const air = { level: 'over', air: true, recovery: 30 };
 
@@ -40,7 +40,7 @@ export const FIGHTERS = {
       special: {
         startup: 12, active: 1, recovery: 31,
         shot: {
-          speed: 3.8, from: box(30, 52, 0, 0), box: box(-9, -20, 18, 40),
+          speed: 3.8, from: box(38, 52, 0, 0), box: box(-9, -20, 18, 40),
           level: 'mid', damage: 100, chip: 15, stun: 22, blockStun: 16, push: 4.2, stop: 8, heavy: true,
         },
       },

@@ -1,0 +1,139 @@
+// Draws a match. step() follows each simulation step, render() draws a picture.
+import * as THREE from 'three';
+import { hitBox, hurtBoxes, shotBox, STAGE_W } from '../sim/match.js';
+import { Effects } from './effects.js';
+import { Model } from './models.js';
+import { blend, followRate, targetPose } from './poses.js';
+import { Stage } from './stage.js';
+
+const FOV = 30;
+
+export class View {
+  constructor(canvas) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.15;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 10, 2400);
+    this.stage = new Stage(this.scene);
+    this.effects = new Effects(this.scene);
+    this.models = {};
+    this.boxes = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ vertexColors: true, depthTest: false, fog: false }));
+    this.boxes.renderOrder = 10;
+    this.boxes.frustumCulled = false;
+    this.boxes.visible = false;
+    this.scene.add(this.boxes);
+    this.time = 0;
+    this.shake = 0;
+    this.focus = { x: STAGE_W / 2, y: 58, width: 300, swing: 0 };
+    this.orbit = 0;
+  }
+
+  start(m) {
+    for (const { group } of Object.values(this.models)) this.scene.remove(group);
+    this.fighters = m.fighters.map(f => {
+      const model = this.models[f.id] ??= new Model(f.id);
+      this.scene.add(model.group);
+      return { model, pose: targetPose(f), flash: 0 };
+    });
+    this.round = m.round;
+    this.orbit = 0;
+  }
+
+  step(m) {
+    this.time++;
+    if (m.round !== this.round) this.start(m);
+    for (const e of m.events) {
+      this.effects.event(e);
+      if (e.type === 'hit') {
+        this.fighters[e.target].flash = 1;
+        this.shake = Math.max(this.shake, e.heavy ? 5 : 2);
+      }
+      if (e.type === 'thud') this.shake = Math.max(this.shake, 4);
+      if (e.type === 'ko') this.shake = 9;
+    }
+    this.shake *= 0.86;
+    if (!m.stop) {
+      this.fighters.forEach((v, i) => {
+        const f = m.fighters[i];
+        v.pose = blend(v.pose, targetPose(f, this.time), followRate(f));
+      });
+    }
+    for (const v of this.fighters) v.flash = Math.max(0, v.flash - 0.22);
+    this.effects.step(m);
+    this.follow(m);
+  }
+
+  follow(m) {
+    const [a, b] = m.fighters, to = this.focus;
+    const celebrating = (m.phase === 'roundEnd' && m.phaseT > 75 || m.phase === 'matchEnd') && m.roundWinner !== 'draw' && m.roundWinner !== null;
+    let x = (a.x + b.x) / 2, y = 60, width = Math.max(265, Math.abs(a.x - b.x) + 118), rate = 0.1;
+    const high = Math.max(a.y, b.y);
+    if (high > 25) {
+      width = Math.max(width, 265 + (high - 25) * 1.5);
+      y += (high - 25) * 0.42;
+    }
+    if (celebrating) {
+      x = m.fighters[m.roundWinner].x;
+      width = 190;
+      y = 56;
+      rate = 0.04;
+      this.orbit = Math.min(1, this.orbit + 0.008);
+    } else this.orbit *= 0.9;
+    if (m.phase === 'intro' && m.phaseT < 60) width = Math.max(width, 400 - m.phaseT * 2);
+    to.x += (x - to.x) * rate;
+    to.y += (y - to.y) * rate;
+    to.width += (width - to.width) * rate * 0.8;
+    // The camera turns a little toward the middle of the stage as the fight moves sideways.
+    const swing = -((to.x - STAGE_W / 2) / (STAGE_W / 2)) * 0.34 + Math.sin(this.time * 0.004) * 0.05 + this.orbit * 0.75;
+    to.swing += (swing - to.swing) * 0.06;
+  }
+
+  drawBoxes(m) {
+    const points = [], colors = [];
+    const box = (b, color) => {
+      const c = new THREE.Color(color), [x0, x1, y0, y1] = [b.x, b.x + b.w, b.y, b.y + b.h];
+      for (const [x, y] of [[x0, y0], [x1, y0], [x1, y0], [x1, y1], [x1, y1], [x0, y1], [x0, y1], [x0, y0]]) {
+        points.push(x, y, 0);
+        colors.push(c.r, c.g, c.b);
+      }
+    };
+    for (const f of m.fighters) {
+      for (const h of hurtBoxes(f)) box(h, 0x40ff80);
+      const hit = hitBox(f);
+      if (hit) box(hit, 0xff3030);
+    }
+    for (const s of m.shots) box(shotBox(s), 0xff3030);
+    this.boxes.geometry.dispose();
+    this.boxes.geometry = new THREE.BufferGeometry();
+    this.boxes.geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+    this.boxes.geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  }
+
+  resize(width, height) {
+    this.renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+  }
+
+  render(m) {
+    this.fighters.forEach((v, i) => {
+      const f = m.fighters[i];
+      const struck = m.stop > 0 && f.state !== 'attack' && v.flash > 0;
+      v.model.place(v.pose, { x: f.x, y: f.y, facing: f.facing, time: this.time, shake: struck ? (this.time % 2 ? 2 : -2) : 0 });
+      v.model.flash(v.flash * 0.75);
+    });
+    this.effects.draw();
+    this.stage.update(this.time / 60, this.focus.x);
+    if (this.boxes.visible) this.drawBoxes(m);
+
+    const { x, y, width, swing } = this.focus;
+    const distance = width / (2 * Math.tan((FOV * Math.PI) / 360) * this.camera.aspect);
+    const jitter = () => (Math.random() - 0.5) * this.shake;
+    this.camera.position.set(x + Math.sin(swing) * distance + jitter(), y + 16 + distance * 0.06 + jitter(), Math.cos(swing) * distance);
+    this.camera.lookAt(x + jitter() * 0.3, y, 0);
+    this.renderer.render(this.scene, this.camera);
+  }
+}
