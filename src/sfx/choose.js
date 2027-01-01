@@ -8,15 +8,15 @@ const PLACES = {
 };
 /** Each fighter's speaker, and how fast to play them: slower sounds deeper and older. */
 export const VOICES = {
-  tolliver: ['man2', 0.94], pio: ['man2', 0.85], francis: ['man2', 1.04], patrick: ['man1', 0.94], michael: ['man1', 0.88],
+  bernard: ['man2', 0.94], pio: ['man2', 0.85], francis: ['man2', 1.04], patrick: ['man1', 0.94], michael: ['man1', 0.88],
   joan: ['woman1', 1.02], teresa: ['woman2', 0.9], skarn: ['demon', 0.95],
 };
 export const ARMORED = new Set(['joan', 'michael']);
 
 const placeOf = m => PLACES[FIGHTERS[m.fighters[0].id].stage];
 export const echo = m => (m ? placeOf(m)[1] : 0);
-/** Whether a move strikes with the sword. */
-export const withSword = (id, move) => !!FIGHTERS[id].blade && (move === 'special' || move.endsWith('HP'));
+/** Whether a move strikes with the sword. Joan's special strikes with her banner instead. */
+export const withSword = (id, move) => !!FIGHTERS[id].blade && (move.endsWith('HP') || (move === 'special' && id !== 'joan'));
 
 /** One sound at a volume. `after` is the seconds to wait, `peak` the second at which it should be loudest. */
 const cue = (sound, volume, more) => ({ sound, volume, ...more });
@@ -32,8 +32,8 @@ const death = id => [voice(id, 'Death', 0.8), ...(id === 'skarn' ? [cue('demonDe
 
 /** Specials by fighter: the start of the move, the shot if there is one, the hit, and what a block adds. */
 const SPECIALS = {
-  tolliver: {
-    start: () => [cue('cloth', 0.3), voice('tolliver', 'Effort', 0.4)],
+  bernard: {
+    start: () => [cue('cloth', 0.3), voice('bernard', 'Effort', 0.4)],
     shot: () => [cue('toll', 0.65, { take: 1 }), cue('clapper', 0.3, { speed: 0.8 }), cue('low', 0.35)],
     hit: () => [cue('clapper', 0.5, { speed: 0.65 }), cue('punchHeavy', 0.65), cue('low', 0.55)],
     block: () => [cue('clapper', 0.3, { speed: 0.9 })],
@@ -45,10 +45,10 @@ const SPECIALS = {
     block: () => [cue('chimes', 0.25, { take: 2, speed: 2 })],
   },
   joan: {
-    start: (time, floor) => [cue('ring', 0.4, { speed: 0.9 }), cue('gear', 0.4), voice('joan', 'Effort', 0.55), cue('whooshSword', 0.34, { peak: time }),
+    start: (time, floor) => [cue('ring', 0.4, { speed: 0.9 }), cue('gear', 0.4), voice('joan', 'Effort', 0.55), cue('whooshHeavy', 0.36, { peak: time }), cue('cloth', 0.3, { peak: time }),
       ...[0, 1, 2].map(i => cue(floor, 0.4, { after: time + i * 0.09 }))],
-    hit: () => [cue('slice', 0.55), cue('clash', 0.3), cue('punchHeavy', 0.8), cue('smack', 0.4), cue('low', 0.5)],
-    block: () => [cue('clash', 0.45)],
+    hit: () => [cue('punchHeavy', 0.8), cue('smack', 0.45), cue('crack', 0.3), cue('cloth', 0.35), cue('low', 0.5)],
+    block: () => [cue('dull', 0.45), cue('cloth', 0.25)],
   },
   michael: {
     start: time => [cue('wings', 0.7, { speed: 0.8 }), cue('wings', 0.6, { speed: 0.85, after: 0.3 }), cue('whooshSword', 0.38, { speed: 0.85, peak: time }),

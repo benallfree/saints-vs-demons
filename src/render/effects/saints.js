@@ -7,7 +7,7 @@ import { BEAM, EMBER, FEATHER, GLINT } from './particles.js';
 import { Trail } from './trail.js';
 
 /** The mist of each saint: its color, how much it shines, and how much it hides. Joan and Francis have none. */
-const LIGHTS = { tolliver: [[1, 0.56, 0.14], 0.8, 0.12], teresa: [[0.5, 0.68, 1], 0.5, 0.4], michael: [[1, 0.7, 0.26], 0.3, 0.5], pio: [[1, 0.8, 0.52], 0.15, 0.42], patrick: [[0.2, 0.62, 0.2], 0.45, 0.35] };
+const LIGHTS = { bernard: [[1, 0.56, 0.14], 0.8, 0.12], teresa: [[0.5, 0.68, 1], 0.5, 0.4], michael: [[1, 0.7, 0.26], 0.3, 0.5], pio: [[1, 0.8, 0.52], 0.15, 0.42], patrick: [[0.2, 0.62, 0.2], 0.45, 0.35] };
 const LASTING = 90;
 const any = (from, to) => from + Math.random() * (to - from);
 
@@ -69,6 +69,12 @@ export class Saints {
     return [6, 42].map(d => onStage(grip.map((v, i) => v + way[i] * d * size), f, { yaw }));
   }
 
+  /** The hand and the point of the banner's pole. */
+  banner(f, { pose, yaw }) {
+    const { grip, way } = solveHands(pose, solve(pose, f.id), f.id).F, size = SIZE[f.id];
+    return [0, 47].map(d => onStage(grip.map((v, i) => v + way[i] * d * size), f, { yaw }));
+  }
+
   step(f, body, shot, stop, lamp) {
     const mv = f.move === 'special' ? currentMove(f) : null, running = mv && f.t >= mv.startup && f.t < mv.startup + mv.active && !f.touched;
     if (!stop) {
@@ -80,12 +86,12 @@ export class Saints {
   }
 
   joan(f, body, mv, running, lamp) {
-    const [from, to] = this.blade(f, body), part = f.t - mv.startup;
+    const [from, to] = this.banner(f, body), part = f.t - mv.startup;
     if (part > -8 && part < mv.active + 4) {
-      // A glint runs along the blade, and the edge catches the light.
+      // A glint runs along the banner's pole, and its point catches the light.
       const k = ((part + 8) % 14) / 14, mid = from.map((v, i) => v + (to[i] - v) * k), half = from.map((v, i) => (v + to[i]) / 2);
       this.particles.add(GLINT, [mid[0], mid[1], mid[2] + 3], [0, 0, 0], { life: 1.5, size: 15 * Math.sin(k * Math.PI) + 2, color: [1, 1.05, 1.2], rise: 0.001 });
-      this.particles.add(BEAM, [half[0], half[1], half[2] + 2], [0, 0, 0], { life: 1.5, size: 2.6, long: 42, axis: to.map((v, i) => v - from[i]), color: [0.3, 0.36, 0.5], alpha: 0.6, rise: 0.001 });
+      this.particles.add(BEAM, [half[0], half[1], half[2] + 2], [0, 0, 0], { life: 1.5, size: 2.6, long: 45, axis: to.map((v, i) => v - from[i]), color: [0.3, 0.36, 0.5], alpha: 0.6, rise: 0.001 });
       lamp(mid[0], mid[1], 30, 0xdfe8ff, 50);
     }
     if (!running) return;

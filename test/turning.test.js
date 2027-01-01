@@ -9,7 +9,7 @@ import { solve, targetPose } from '../src/render/poses.js';
 import { Follower, HURRIED_STEPS, TURN_STEPS } from '../src/render/turning.js';
 
 const ids = Object.keys(FIGHTERS);
-/** A model without a surface. Tolliver's halo needs a browser. */
+/** A model without a surface. Bernard's halo needs a browser. */
 async function skeleton(id) {
   const { rest } = await import(`../tools/sculpt/${id}.mjs`);
   return new Model(id, Object.entries(rest).map(([name, b]) => ({ name, ...b })), []);
@@ -24,7 +24,7 @@ const states = id => [['idle', { state: 'idle' }], ['block', { state: 'block' }]
   .map(([name, f]) => [name, { id, t: 5, y: 0, vy: 0, ...f }]);
 
 test('a fighter who faces left is turned around and not mirrored, with each weapon in the same hand', async () => {
-  for (const id of ids.filter(i => i !== 'tolliver')) {
+  for (const id of ids.filter(i => i !== 'bernard')) {
     const model = await skeleton(id);
     for (const [name, f] of states(id)) for (const facing of [1, -1]) {
       const body = new Follower({ ...f, facing });
@@ -59,7 +59,7 @@ test('the striking sword reaches equally far on both sides', async () => {
 });
 
 test('the chest and the face of a fighter who stands are toward the camera on both sides', async () => {
-  for (const id of ids.filter(i => i !== 'tolliver')) for (const facing of [1, -1]) {
+  for (const id of ids.filter(i => i !== 'bernard')) for (const facing of [1, -1]) {
     const model = await skeleton(id), body = new Follower({ id, state: 'idle', t: 0, y: 0, facing });
     model.place(body.pose, { x: 0, y: 0, yaw: body.yaw, time: 0 });
     model.group.updateMatrixWorld(true);

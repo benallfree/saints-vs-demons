@@ -3,9 +3,9 @@ import { FIGHTERS, SAINTS } from './sim/fighters.js';
 
 export const ROSTER = [...SAINTS, 'skarn'];
 export const PROFILES = {
-  tolliver: {
-    origin: 'Original character', role: 'Zoner', rotate: true,
-    bio: 'A fictional brother and bell keeper of the ruined abbey. Tolliver is an original game character, not a canonized saint.',
+  bernard: {
+    origin: 'History · Sicily', role: 'Zoner',
+    bio: 'Saint Bernard of Corleone, born Filippo Latini, was a Capuchin lay brother in Sicily, known for constant prayer, penance and care for the sick. He was canonized in 2001.',
     style: 'Balanced footwork and bell projectiles. Keep space, then punish an approach.',
     special: 'Sends a ringing projectile across the stage to strike at range.',
   },
@@ -19,7 +19,7 @@ export const PROFILES = {
     origin: 'History · France', role: 'Vanguard',
     bio: 'Saint Joan of Arc helped lead the French relief of Orléans in 1429 during the Hundred Years’ War. She was canonized in 1920.',
     style: 'Sword reach and forward pressure. Commit carefully: her charge has a long recovery.',
-    special: 'Charges forward with her sword, knocking the opponent down on a hit.',
+    special: 'Levels her banner and charges, striking with its point and knocking the opponent down on a hit.',
   },
   michael: {
     origin: 'Scripture · Archangel', role: 'Anti-air', rotate: true,
@@ -61,7 +61,7 @@ export function randomOpponent(player, random = Math.random) {
   return candidates[Math.floor(value * candidates.length)];
 }
 
-/** P1's home stage; Skarn shares the abbey with Tolliver. */
+/** P1's home stage; Skarn shares the abbey with Bernard. */
 export const matchStage = player => FIGHTERS[player].stage;
 
 /** Shared by gameplay and tests, independent of which identities occupy the slots. */

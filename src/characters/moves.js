@@ -75,7 +75,7 @@ export function record(id, move) {
     const frames = Array.from({ length: spec.loop }, (_, i) => ({ speed: spec.speed, x: i * spec.speed, y: 0 }));
     return { loop: true, travel: spec.loop * spec.speed, frames };
   }
-  const side = id === 'skarn' ? 1 : 0, m = createMatch({ saint: side ? 'tolliver' : id }), gap = spec.foe ? 42 : 225;
+  const side = id === 'skarn' ? 1 : 0, m = createMatch({ saint: side ? 'bernard' : id }), gap = spec.foe ? 42 : 225;
   m.phase = 'fight';
   m.fighters.forEach((f, i) => { f.x = STAGE_W / 2 + (i ? gap : -gap) / 2; f.meter = METER_MAX; });
   if (spec.ko) m.fighters[side].hp = 1;

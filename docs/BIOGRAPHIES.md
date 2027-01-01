@@ -10,7 +10,8 @@ The selection screen uses short paraphrases, checked against these Catholic sour
 | Pio | Capuchin priest; prayer and ministry of confession at San Giovanni Rotondo | [Vatican canonization biography](https://www.vatican.va/news_services/liturgy/saints/ns_lit_doc_20020616_padre-pio_en.html) |
 | Patrick | Enslavement in Ireland; return as bishop and missionary | [Vatican News](https://www.vaticannews.va/en/saints/03/17/st--patrick--bishop--disciple-of-ireland-.html) |
 | Francis | Friars Minor; evangelical poverty; praise of God through creation | [Benedict XVI, 27 January 2010](https://www.vatican.va/content/benedict-xvi/en/audiences/2010/documents/hf_ben-xvi_aud_20100127.html) |
-| Tolliver / Skarn | Existing original game characters; brief new framing follows their existing abbey, bell and fire imagery | Repository `src/sim/fighters.js` and existing sculpted models; explicitly labeled fiction |
+| Bernard | Capuchin lay brother in Sicily, born Filippo Latini; constant prayer, penance and care for the sick; canonized in 2001 | [Vatican biography](https://www.vatican.va/news_services/liturgy/saints/ns_lit_doc_20010610_ber-da-corleone_en.html), [John Paul II, 10 June 2001](https://www.vatican.va/content/john-paul-ii/en/homilies/2001/documents/hf_jp-ii_hom_20010610_canonizzazione.html) |
+| Skarn | Original game character; the abbey and fire imagery are fiction | Repository `src/sim/fighters.js` and existing sculpted model; explicitly labeled fiction |
 
 Serpent Bane, Brother Wolf and Bilocation retain the existing game names. Patrick's snakes and Francis's wolf evoke traditions, not established historical combat events; Pio's teleporting attack is a game mechanic, not a claim about the nature of reported bilocation. Michael's physical model is artistic symbolism, not a claim that angels are bodily humans.
 

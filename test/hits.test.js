@@ -5,7 +5,7 @@ import { DOWN, HK, HP, LEFT, LK, LP, RIGHT, SP, UP } from '../src/sim/input.js';
 import { cameraX, stepMatch, STAGE_W } from '../src/sim/match.js';
 import { fightAt, of, run } from './helpers.js';
 
-const saint = FIGHTERS.tolliver, demon = FIGHTERS.skarn;
+const saint = FIGHTERS.bernard, demon = FIGHTERS.skarn;
 
 test('a light punch hits on its first active step and not before', () => {
   const m = fightAt(50);

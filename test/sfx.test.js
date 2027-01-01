@@ -48,11 +48,11 @@ test('whole matches send only events that have sounds', () => {
 
 test('each special move has its own sound', () => {
   const sounds = Object.keys(FIGHTERS).map(id => {
-    const m = inMatch(id === 'skarn' ? 'tolliver' : id), special = FIGHTERS[id].moves.special;
+    const m = inMatch(id === 'skarn' ? 'bernard' : id), special = FIGHTERS[id].moves.special;
     const events = [swing(id, 'special'), ...(special.shot ? [{ type: 'shot', x: 300, id }] : []), ...(special.teleport ? [{ type: 'vanish', x: 300, id }] : [])];
     return [id, new Set(events.flatMap(e => names(choose(e, m, never))))];
   });
-  const own = { tolliver: 'toll', teresa: 'chimes', joan: 'gear', michael: 'wings', pio: 'vanish', patrick: 'rattle', francis: 'bark', skarn: 'flames' };
+  const own = { bernard: 'toll', teresa: 'chimes', joan: 'gear', michael: 'wings', pio: 'vanish', patrick: 'rattle', francis: 'bark', skarn: 'flames' };
   for (const [id, set] of sounds) for (const [other, sound] of Object.entries(own)) assert.equal(set.has(sound), id === other, `${id} and ${sound}`);
 });
 

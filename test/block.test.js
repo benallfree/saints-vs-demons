@@ -5,7 +5,7 @@ import { DOWN, HK, HP, LEFT, LK, RIGHT, SP, UP } from '../src/sim/input.js';
 import { stepMatch } from '../src/sim/match.js';
 import { fightAt, of, run } from './helpers.js';
 
-const saint = FIGHTERS.tolliver, demon = FIGHTERS.skarn;
+const saint = FIGHTERS.bernard, demon = FIGHTERS.skarn;
 
 test('holding away blocks a punch without damage', () => {
   const m = fightAt(44);

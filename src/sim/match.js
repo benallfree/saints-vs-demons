@@ -43,7 +43,7 @@ function newFighter(id, side) {
   };
 }
 
-export function createMatch({ saint = 'tolliver', demon = 'skarn' } = {}) {
+export function createMatch({ saint = 'bernard', demon = 'skarn' } = {}) {
   return {
     step: 0, round: 1, phase: 'intro', phaseT: 0, clock: ROUND_SECONDS * STEPS_PER_SECOND, stop: 0,
     fighters: [newFighter(saint, 0), newFighter(demon, 1)], shots: [], events: [],

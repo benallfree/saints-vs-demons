@@ -62,7 +62,7 @@ try:
         check('keyboard navigation updates dossier', actual == 'Mother Teresa', actual)
         page.keyboard.press('Escape')
         check('back to title', page.get_by_role('button', name='1 player', exact=True).count() == 1)
-        ids = ['tolliver','teresa','joan','michael','pio','patrick','francis','skarn']
+        ids = ['bernard','teresa','joan','michael','pio','patrick','francis','skarn']
         for i, id in enumerate(ids):
             page.get_by_role('button', name='1 player', exact=True).click()
             page.locator('#menu .menu-choice').nth(i).click()
@@ -102,7 +102,7 @@ try:
         page.keyboard.press('Escape'); page.get_by_role('button', name='Main menu', exact=True).click()
         page.get_by_role('button', name='1 player', exact=True).click()
         page.locator('#menu .menu-choice').nth(1).click()
-        # Teresa -> Patrick: eligible index 4 in [Tolliver, Joan, Michael, Pio, Patrick, Francis, Skarn].
+        # Teresa -> Patrick: eligible index 4 in [Bernard, Joan, Michael, Pio, Patrick, Francis, Skarn].
         page.evaluate("() => {const r=Math.random; Math.random=()=>4.5/7; document.querySelector('[data-action=continue]').click(); Math.random=r;}")
         page.locator('#menu .menu-choice').nth(1).click()
         page.wait_for_function("game.mode==='fight' && !game.paused && game.match.phase==='fight'")

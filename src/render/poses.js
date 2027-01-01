@@ -39,19 +39,23 @@ PREJUMP.close = 0.15;
 const GETUP = pose([-4, 20], [0.7, 0.6, 0.2], [20, 15, -14], [6, 24, 12], [10, 4, -8], [-14, 4, 9]);
 
 const with_ = (base, ...changes) => Object.assign({}, base, ...changes);
-// Palms pressed together, a hand on the heart beside a raised one, and open arms.
+// Palms pressed together, and a hand on the heart beside a raised one.
 const PRAYING = aim([[0, 0, 1], [0.35, 1, 0]], [[0, 0, -1], [0.35, 1, 0]]);
 const BLESSING = aim([[1, 0, 0.25], [0.15, 1, 0]], [[-1, 0, -0.5], [0.3, 0.35, -1]]);
-const WELCOME = aim([[0.1, 1, 0.3], [1, 0.15, -0.15]], [[0.1, 1, -0.3], [0.9, 0.15, 0.4]]);
 
-// How each saint stands. Tolliver and Skarn use the first stance above.
+// A Shaolin bow stance: feet wide, knees bent, one open palm raised to the opponent and the other chambered at the hip.
+const PIO_STANCE = pose([0, 35], [0.04, 0.55, 0], [22, 62, -4], [4, 44, 13], [16, 4, -8], [-14, 4, 9]);
+// A kickboxer's guard: hands high and open, chin tucked, weight on the balls of the feet, ready to rock in the ginga.
+const FRANCIS_STANCE = pose([0, 40], [0.14, 0.6, 0.12], [22, 70, -5], [12, 68, 8], [12, 4, -7], [-12, 4, 8]);
+
+// How each saint stands. Bernard and Skarn use the first stance above.
 const STANCES = {
   teresa: with_(pose([0, 42], [0.2, 0.55, 0.12], [15, 65, -0.7], [15, 65, 0.7], [8, 4, -6], [-9, 4, 7]), PRAYING),
   joan: pose([0, 41], [0.04, 0.7, 0], [22, 64, -11], [15, 50, 13], [14, 4, -8], [-14, 4, 9], 0.6),
   michael: pose([-1, 39], [-0.03, 0.75, 0.05], [27, 79, -10], [9, 47, 17], [18, 4, -9], [-17, 4, 10], 0.3),
-  pio: with_(pose([0, 41], [0.26, 0.6, 0.12], [20, 76, -7], [12, 59, 5], [9, 4, -6], [-10, 4, 7]), BLESSING),
+  pio: with_(PIO_STANCE, aim([[1, 0.05, 0.25], [0.15, 1, 0]], [[0.2, 1, 0.1], [1, 0.15, 0]])),
   patrick: pose([0, 42.5], [0, 0.65, 0], [23, 62, -10], [14, 77, 14], [9, 4, -7], [-10, 4, 8]),
-  francis: with_(pose([0, 42], [0.02, 0.85, -0.08], [27, 64, -12], [14, 62, 24], [9, 4, -7], [-10, 4, 8]), WELCOME),
+  francis: with_(FRANCIS_STANCE, aim([[1, 0.05, 0.25], [0.2, 1, 0]], [[1, 0.05, -0.25], [0.2, 1, 0]])),
 };
 const stance = f => STANCES[f.id] ?? STANCE;
 
@@ -62,7 +66,7 @@ const WIN = {
   pio: with_(pose([0, 42], [0.12, 1.1, 0.1], [18, 80, -4], [12, 60, 8], [5, 4, -7], [-5, 4, 7]), BLESSING),
   patrick: pose([0, 43], [-0.05, 1.1, -0.1], [18, 68, -8], [10, 86, 14], [6, 4, -7], [-6, 4, 7]),
   francis: with_(pose([0, 43], [-0.1, 1.2, -0.25], [20, 86, -18], [-10, 84, 20], [6, 4, -7], [-6, 4, 7]), aim([[0.2, 0.7, 0.6]], [[0.4, 0.7, -0.6]])),
-  tolliver: pose([0, 43], [-0.05, 1.1, -0.15], [14, 62, 0.5], [14, 62, 7.5], [5, 4, -7], [-5, 4, 7]),
+  bernard: pose([0, 43], [-0.05, 1.1, -0.15], [14, 62, 0.5], [14, 62, 7.5], [5, 4, -7], [-5, 4, 7]),
   skarn: with_(pose([0, 38], [-0.25, 1.2, -0.45], [20, 92, -14], [-16, 92, 14], [12, 4, -9], [-12, 4, 10]), aim([[0.5, 0.2, 0.8]], [[0.5, 0.2, -0.8]])),
 };
 
@@ -72,8 +76,9 @@ const ATTACKS = {
   standHP: ['hb', with_(STANCE, { hx: -4, lean: -0.05, twist: 1.2, hbx: -14, hby: 56, hbz: 16, weapon: 2.3 }),
     with_(STANCE, { hx: 9, hy: 37, lean: 0.35, twist: -0.6, weapon: 0.02, hfx: 10, hfy: 54, hfz: -12, ffx: 24, fbx: -16 })],
   standLK: ['ff', with_(STANCE, { hx: -3, ffx: 10, ffy: 18, lean: -0.05 }), with_(STANCE, { hx: -1, lean: -0.15, fbx: -6 })],
-  standHK: ['fb', with_(STANCE, { hx: 2, fbx: 4, fby: 30, fbz: 14, twist: 0.9 }),
-    with_(STANCE, { hx: 5, hy: 43, lean: -0.55, twist: -0.5, hfx: 4, hfy: 62, hfz: -14, hbx: -18, hby: 52, hbz: 14, ffx: 4, weapon: 2.3 })],
+  // A side kick: the body turns its right side to the opponent, the knee chambers, then the heel drives out.
+  standHK: ['fb', with_(STANCE, { hx: -2, hy: 40, lean: -0.1, twist: -1.0, fbx: 10, fby: 30, fbz: 8, ffx: 2, hfx: -4, hfy: 56, hfz: -14, hbx: 16, hby: 62, hbz: 10, weapon: 2.3 }),
+    with_(STANCE, { hx: 8, hy: 42, lean: -0.35, twist: -1.45, hfx: -12, hfy: 54, hfz: -14, hbx: 18, hby: 60, hbz: 10, ffx: -4, weapon: 2.3 })],
   crouchLP: ['hf', with_(CROUCH, { hfx: 15, hfy: 42, hfz: -9 }), with_(CROUCH, { twist: 1.0, lean: 0.4 })],
   crouchHP: ['hb', with_(CROUCH, { hbx: 4, hby: 18, hbz: 14, twist: 1.1, lean: 0.5, weapon: 0.1 }),
     with_(STANCE, { hx: 4, hy: 42, lean: -0.05, twist: -0.6, weapon: 1.2, hfx: 6, hfy: 46, hfz: -12 })],
@@ -87,20 +92,76 @@ const ATTACKS = {
 };
 /** A sword reaches further than a fist, so the body stays back. */
 const BLADED = { standHP: { hx: 4, lean: -0.1, twist: 0, lift: 0, close: 0.6 }, crouchHP: { lean: -0.2, twist: -0.2 } };
+// Pio fights like a Shaolin monk: a low bow stance, one palm pushing out while the other stays chambered at the hip, and
+// snap kicks from the same stance. Francis fights like a kickboxer with a capoeira sway: hands high, a jab and a cross,
+// low kicks, and a spinning sweep from the crouch. Each keeps the limb the shared move strikes with.
+const OWN_ATTACKS = {
+  pio: {
+    standLP: ['hf', with_(PIO_STANCE, { hx: -2, twist: 0.75, hfx: 10, hfy: 54, hfz: -5, hbx: 2, hby: 44, hbz: 13 }),
+      with_(PIO_STANCE, { hx: 5, hy: 34, lean: 0.16, twist: 0.95, hbx: 2, hby: 42, hbz: 13, ffx: 19 })],
+    standHP: ['hb', with_(PIO_STANCE, { hx: -4, hy: 34, lean: 0, twist: 0.85, hbx: -8, hby: 46, hbz: 14, hfx: 20, hfy: 60, hfz: -4 }),
+      with_(PIO_STANCE, { hx: 10, hy: 33, lean: 0.3, twist: -0.75, hfx: 4, hfy: 46, hfz: -12, ffx: 26, fbx: -18 })],
+    standLK: ['ff', with_(PIO_STANCE, { hx: -2, ffx: 12, ffy: 26, lean: 0.04, hfx: 16, hfy: 60, hfz: -4, hbx: 4, hby: 44, hbz: 13 }),
+      with_(PIO_STANCE, { hx: 0, hy: 36, lean: -0.12, fbx: -12, hfx: 14, hfy: 58, hfz: -6, hbx: 2, hby: 44, hbz: 13 })],
+    crouchLP: ['hf', with_(CROUCH, { hfx: 14, hfy: 40, hfz: -8, hbx: 4, hby: 32, hbz: 12, twist: 0.5 }),
+      with_(CROUCH, { twist: 0.95, lean: 0.35, hbx: 4, hby: 30, hbz: 12 })],
+    crouchHP: ['hb', with_(CROUCH, { hbx: 4, hby: 18, hbz: 14, twist: 0.9, lean: 0.45, hfx: 16, hfy: 40, hfz: -6 }),
+      with_(PIO_STANCE, { hx: 5, hy: 37, lean: 0, twist: -0.7, hfx: 4, hfy: 44, hfz: -12, ffx: 19, fbx: -15 })],
+    crouchLK: ['ff', with_(CROUCH, { ffx: 10, ffy: 12, hfx: 16, hfy: 40, hfz: -6, hbx: 4, hby: 32, hbz: 12 }),
+      with_(CROUCH, { hx: -2, lean: -0.05, hbx: 4, hby: 32, hbz: 12 })],
+    crouchHK: ['fb', with_(CROUCH, { fbx: -4, fby: 8, fbz: 18, twist: 1.0, hfx: 16, hfy: 40, hfz: -6, hbx: 4, hby: 32, hbz: 12 }),
+      with_(CROUCH, { hx: 2, hy: 19, lean: -0.5, twist: -0.3, hfx: -8, hfy: 20, hfz: -16, hbx: -20, hby: 12, hbz: 14, ffx: 2 })],
+    airLP: ['hf', with_(AIR, { hfx: 12, hfy: 66, hfz: -8, hbx: 4, hby: 52, hbz: 12 }),
+      with_(AIR, { hy: 46, lean: 0.9, twist: 0.9, hbx: 4, hby: 52, hbz: 12, close: 0.5 })],
+    airHP: ['hb', with_(AIR, { hbx: -6, hby: 84, hbz: 14, lean: 0, hfx: 14, hfy: 66, hfz: -8 }),
+      with_(AIR, { hy: 46, lean: 1.0, twist: -0.5, hfx: 4, hfy: 56, hfz: -16 })],
+    airLK: ['ff', with_(AIR, { ffx: 12, ffy: 36, hfx: 14, hfy: 66, hfz: -8, hbx: 4, hby: 52, hbz: 12 }),
+      with_(AIR, { lean: 0.05, fbx: -2, fby: 30, hfx: 14, hfy: 66, hfz: -8, hbx: 4, hby: 52, hbz: 12 })],
+    airHK: ['fb', with_(AIR, { fbx: 2, fby: 34, fbz: 12, twist: -0.8, hfx: 14, hfy: 66, hfz: -8, hbx: 4, hby: 52, hbz: 12 }),
+      with_(AIR, { hx: 4, lean: -0.35, twist: -1.2, ffx: 2, ffy: 32, hfx: -10, hfy: 60, hfz: -14, hbx: 14, hby: 60, hbz: 10 })],
+  },
+  francis: {
+    standLP: ['hf', with_(FRANCIS_STANCE, { hx: -2, twist: 0.7, hfx: 12, hfy: 66, hfz: -5, hbx: 10, hby: 64, hbz: 8 }),
+      with_(FRANCIS_STANCE, { hx: 4, lean: 0.2, twist: 0.95, hbx: 10, hby: 62, hbz: 8, ffx: 18 })],
+    standHP: ['hb', with_(FRANCIS_STANCE, { hx: -4, hy: 39, lean: 0.05, twist: 0.85, hbx: 6, hby: 62, hbz: 10, hfx: 18, hfy: 64, hfz: -5 }),
+      with_(FRANCIS_STANCE, { hx: 9, hy: 37, lean: 0.32, twist: -0.75, hfx: 22, hfy: 68, hfz: -4, ffx: 24, fbx: -16, fby: 6, fbz: 14 })],
+    standLK: ['ff', with_(FRANCIS_STANCE, { hx: -2, ffx: 12, ffy: 26, lean: 0.05, hfx: 14, hfy: 66, hfz: -5, hbx: 10, hby: 64, hbz: 8 }),
+      with_(FRANCIS_STANCE, { hx: 0, hy: 39, lean: -0.15, fbx: -12, hfx: 12, hfy: 64, hfz: -6, hbx: 10, hby: 62, hbz: 8 })],
+    crouchLP: ['hf', with_(CROUCH, { hfx: 14, hfy: 42, hfz: -8, hbx: 10, hby: 38, hbz: 8 }),
+      with_(CROUCH, { twist: 0.9, lean: 0.4, hbx: 10, hby: 36, hbz: 8 })],
+    crouchHP: ['hb', with_(CROUCH, { hbx: 4, hby: 18, hbz: 14, twist: 1.0, lean: 0.5, hfx: 14, hfy: 42, hfz: -6 }),
+      with_(FRANCIS_STANCE, { hx: 4, hy: 39, lean: -0.05, twist: -0.6, hfx: 8, hfy: 48, hfz: -12, ffx: 18, fbx: -12 })],
+    crouchLK: ['ff', with_(CROUCH, { ffx: 10, ffy: 12, hfx: 14, hfy: 42, hfz: -6, hbx: 10, hby: 36, hbz: 8 }),
+      with_(CROUCH, { hx: -2, lean: -0.05, hfx: 12, hfy: 42, hfz: -6, hbx: 10, hby: 36, hbz: 8 })],
+    crouchHK: ['fb', with_(CROUCH, { fbx: -4, fby: 8, fbz: 18, twist: 1.0, hfx: 14, hfy: 42, hfz: -6, hbx: 10, hby: 36, hbz: 8 }),
+      with_(CROUCH, { hx: 2, hy: 19, lean: -0.5, twist: -0.3, hfx: -8, hfy: 20, hfz: -16, hbx: -20, hby: 12, hbz: 14, ffx: 2 })],
+    airLP: ['hf', with_(AIR, { hfx: 12, hfy: 68, hfz: -6, hbx: 10, hby: 60, hbz: 8 }),
+      with_(AIR, { hy: 46, lean: 0.9, twist: 0.9, hbx: 10, hby: 60, hbz: 8, close: 0.5 })],
+    airHP: ['hb', with_(AIR, { hbx: -6, hby: 84, hbz: 14, lean: 0, hfx: 14, hfy: 66, hfz: -8 }),
+      with_(AIR, { hy: 46, lean: 1.0, twist: -0.5, hfx: 6, hfy: 58, hfz: -14 })],
+    airLK: ['ff', with_(AIR, { ffx: 12, ffy: 36, hfx: 14, hfy: 66, hfz: -8, hbx: 10, hby: 60, hbz: 8 }),
+      with_(AIR, { lean: 0.05, fbx: -2, fby: 30, hfx: 14, hfy: 66, hfz: -8, hbx: 10, hby: 60, hbz: 8 })],
+    airHK: ['fb', with_(AIR, { fbx: 2, fby: 34, fbz: 12, twist: -0.8, hfx: 12, hfy: 66, hfz: -8, hbx: 10, hby: 60, hbz: 8 }),
+      with_(AIR, { hx: 4, lean: -0.35, twist: -1.2, ffx: 2, ffy: 32, hfx: -10, hfy: 60, hfz: -14, hbx: 14, hby: 60, hbz: 10 })],
+  },
+};
+/** The attack poses a fighter uses: their own where they have them, and the shared ones for the rest. */
+const attacksOf = id => (OWN_ATTACKS[id] ? { ...ATTACKS, ...OWN_ATTACKS[id] } : ATTACKS);
 const SPECIALS = {
   teresa: [with_(STANCES.teresa, { lean: 0.4, head: 0.3, hfx: 12, hfy: 57, hbx: 12, hby: 57 }),
     with_(STANCES.teresa, { lean: 0.02, head: -0.15, hfx: 29, hfy: 68, hfz: -12, hbx: 27, hby: 66, hbz: 14 }, aim())],
-  joan: [with_(STANCES.joan, { hx: -7, hy: 35, lean: 0.25, twist: 1.1, hbx: -12, hby: 50, hbz: 16, weapon: 0.1 }),
-    with_(STANCES.joan, { hx: 2, hy: 36, lean: 0.05, twist: 0, head: -0.1, hfx: 8, hfy: 66, hfz: -14, hbx: 27, hby: 50, hbz: 4, weapon: 0 })],
+  // She raises her banner, then levels it at the opponent and charges, its point leading.
+  joan: [with_(STANCES.joan, { hx: -5, hy: 38, lean: 0.15, twist: 0.85, hfx: 6, hfy: 64, hfz: -13, staff: -0.2, hbx: -8, hby: 54, hbz: 16, weapon: 0.4, ffx: 10, fbx: -14 }),
+    with_(STANCES.joan, { hx: 6, hy: 38, lean: 0.2, twist: -0.5, head: -0.1, hfx: 14, hfy: 48, hfz: -15, staff: 1.45, hbx: -14, hby: 56, hbz: 16, weapon: 2.6, ffx: 20, fbx: -16 })],
   michael: [with_(CROUCH, { hbx: 2, hby: 18, hbz: 16, twist: 1.0, lean: 0.4, weapon: 0.15 }),
     with_(AIR, { hy: 52, lean: -0.1, twist: -0.4, head: -0.3, hbx: 20, hby: 94, hbz: 2, hfx: -6, hfy: 52, hfz: -18, ffx: 8, ffy: 28, fbx: -8, fby: 4, weapon: 1.25 })],
-  pio: [with_(STANCES.pio, { hy: 38, lean: 0.35, head: 0.3, hfx: 13, hfy: 62, hfz: -0.7, hbx: 13, hby: 62, hbz: 0.7 }, PRAYING),
-    with_(STANCE, { hx: 9, hy: 38, lean: 0.35, twist: -0.6, hfx: 10, hfy: 56, hfz: -12, hbx: 48, hby: 64, hbz: 0, ffx: 22, fbx: -15 })],
+  pio: [with_(PIO_STANCE, { hy: 34, lean: 0.3, head: 0.3, hfx: 13, hfy: 58, hfz: -0.7, hbx: 13, hby: 58, hbz: 0.7 }, PRAYING),
+    with_(PIO_STANCE, { hx: 9, hy: 35, lean: 0.3, twist: -0.7, hfx: 4, hfy: 46, hfz: -12, hbx: 48, hby: 62, hbz: 0, ffx: 24, fbx: -16 })],
   patrick: [with_(STANCES.patrick, { hx: -3, lean: -0.12, hfx: 12, hfy: 88, hfz: -8, hbx: 2, hby: 62 }),
     with_(STANCES.patrick, { hx: 4, hy: 36, lean: 0.35, hfx: 28, hfy: 52, hfz: -6, hbx: -6, hby: 62, hbz: 20, ffx: 18, fbx: -14, staff: 0.3 })],
-  francis: [with_(STANCES.francis, { hy: 38, lean: 0.25, hfx: 10, hfy: 52, hbx: 2, hby: 48, hbz: 18 }),
-    with_(STANCES.francis, { hx: 3, lean: 0.2, twist: 0.4, hfx: 33, hfy: 66, hfz: -6, hbx: -8, hby: 56, hbz: 20, ffx: 15 }, aim([[0, -1, 0.1], [1, 0.1, 0]], [[0.2, -1, -0.4]]))],
-  tolliver: [with_(STANCE, { hx: -6, hy: 36, lean: -0.1, twist: 1.1, hfx: -6, hfy: 44, hfz: 8, hbx: -12, hby: 44, hbz: 14 }),
+  francis: [with_(FRANCIS_STANCE, { hy: 38, lean: 0.25, hfx: 10, hfy: 52, hbx: 2, hby: 48, hbz: 18 }),
+    with_(FRANCIS_STANCE, { hx: 3, lean: 0.2, twist: 0.4, hfx: 33, hfy: 66, hfz: -6, hbx: -8, hby: 56, hbz: 20, ffx: 15 }, aim([[0, -1, 0.1], [1, 0.1, 0]], [[0.2, -1, -0.4]]))],
+  bernard: [with_(STANCE, { hx: -6, hy: 36, lean: -0.1, twist: 1.1, hfx: -6, hfy: 44, hfz: 8, hbx: -12, hby: 44, hbz: 14 }),
     with_(STANCE, { hx: 6, hy: 35, lean: 0.25, twist: 0.1, hfx: 37, hfy: 56, hfz: -5, hbx: 37, hby: 50, hbz: 6, ffx: 22, fbx: -18 }, aim([[0, -1, 0]], [[0, -1, 0]]))],
   skarn: [with_(CROUCH, { hx: -8, hy: 27, lean: 0.6, twist: 0.9, close: 0.2, hfx: 2, hfy: 30, hbx: -18, hby: 34, hbz: 16 }),
     with_(STANCE, { hx: 0, hy: 33, lean: 1.0, twist: 0.3, head: -0.5, hfx: 30, hfy: 42, hfz: -12, hbx: -12, hby: 40, hbz: 18 })],
@@ -117,7 +178,7 @@ const AIMS = {
 };
 /** What each fighter does with the far and the near hand. A 'sword' or 'staff' hand points where its weapon says. */
 export const HANDS = {
-  tolliver: ['fist', 'fist'], teresa: ['open', 'open'], joan: ['staff', 'sword'], michael: ['open', 'sword'], pio: ['open', 'open'], patrick: ['staff', 'open'], francis: ['open', 'open'], skarn: ['claw', 'claw'],
+  bernard: ['fist', 'fist'], teresa: ['open', 'open'], joan: ['staff', 'sword'], michael: ['open', 'sword'], pio: ['open', 'open'], patrick: ['staff', 'open'], francis: ['open', 'open'], skarn: ['claw', 'claw'],
 };
 /** Points the hands that the pose itself doesn't aim. far and near name an entry of AIMS. */
 function aimed(p, id, far = 'guard', near = far) {
@@ -154,8 +215,8 @@ function bladePose(name, strike, mv, blade) {
 }
 
 /** Where the striking hand or ankle goes, so that the fist or foot fills the far end of the hit box. */
-function strikePose(name, mv, blade) {
-  const [limb, , strike] = ATTACKS[name];
+function strikePose(table, name, mv, blade) {
+  const [limb, , strike] = table[name];
   const reach = limb[0] === 'f' ? 7 : 4;
   if (limb === 'hb' && blade) return bladePose(name, strike, mv, blade);
   const height = name === 'crouchHP' ? 0.78 : limb[0] === 'f' && mv.hit.y < 2 ? 0.4 : 0.5;
@@ -163,14 +224,14 @@ function strikePose(name, mv, blade) {
 }
 
 /** Which way the hands point as a move strikes. */
-function strikeAims(name) {
-  const limb = ATTACKS[name]?.[0], way = name.startsWith('air') ? 'down' : name === 'crouchHP' ? 'up' : 'ahead';
+function strikeAims(table, name) {
+  const limb = table[name]?.[0], way = name.startsWith('air') ? 'down' : name === 'crouchHP' ? 'up' : 'ahead';
   return [limb === 'hf' ? way : 'guard', limb === 'hb' ? way : 'guard'];
 }
 
 function attackPose(f, mv) {
-  const rest = aimed(f.y > 0 ? AIR : f.move.startsWith('crouch') ? CROUCH : stance(f), f.id);
-  const [windup, strike] = (f.move === 'special' ? SPECIALS[f.id] : [ATTACKS[f.move][1], strikePose(f.move, mv, data(f).blade)]).map((p, i) => aimed(p, f.id, ...(i ? strikeAims(f.move) : [])));
+  const table = attacksOf(f.id), rest = aimed(f.y > 0 ? AIR : f.move.startsWith('crouch') ? CROUCH : stance(f), f.id);
+  const [windup, strike] = (f.move === 'special' ? SPECIALS[f.id] : [table[f.move][1], strikePose(table, f.move, mv, data(f).blade)]).map((p, i) => aimed(p, f.id, ...(i ? strikeAims(table, f.move) : [])));
   const cocked = mv.startup * 0.55;
   if (f.t < cocked) return blend(rest, windup, ease(clamp01((f.t + 1) / cocked)));
   if (f.t < mv.startup) return blend(windup, strike, clamp01((f.t - cocked + 1) / (mv.startup - cocked)));
@@ -219,6 +280,12 @@ function statePose(f, time) {
     case 'win': return with_(WIN[f.id], { hby: WIN[f.id].hby + breath * 2, hfy: WIN[f.id].hfy + breath * 2 });
     default: {
       const s = stance(f);
+      if (f.id === 'francis') {
+        // The ginga: the weight rocks from foot to foot and the hands swing across the body.
+        const g = Math.sin(time * 0.11), c = Math.cos(time * 0.11);
+        return with_(s, { hx: s.hx + g * 3, hy: s.hy + breath * 0.8 + Math.abs(c) * 1.2, lean: s.lean + g * 0.05, twist: s.twist - g * 0.12,
+          hfx: s.hfx + g * 4, hfy: s.hfy + breath * 1.4 - c * 2, hbx: s.hbx - g * 4, hby: s.hby + breath * 1.4 + c * 2 });
+      }
       return with_(s, { hy: s.hy + breath * 0.8, hfy: s.hfy + breath * 1.4, hby: s.hby + breath * 1.4 });
     }
   }
@@ -231,7 +298,7 @@ export const BONES = { thigh: 21.5, shin: 21.5, arm: 15.5, forearm: 16, torso: 2
 const STRETCH = 1.12;
 /** The heads are sculpted larger than they are drawn. At this size an adult is about seven heads tall. */
 export const headSize = id => SIZE[id] * (id === 'skarn' ? 0.84 : 0.77);
-export const SIZE = { tolliver: 1, skarn: 1.05, teresa: 0.94, joan: 0.97, michael: 1.07, pio: 1, patrick: 1.02, francis: 1 };
+export const SIZE = { bernard: 1, skarn: 1.05, teresa: 0.94, joan: 0.97, michael: 1.07, pio: 1, patrick: 1.02, francis: 1 };
 
 const len = v => Math.hypot(v[0], v[1], v[2]);
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];

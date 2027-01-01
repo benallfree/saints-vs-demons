@@ -20,7 +20,7 @@ const game = {
   match: null,
   /** For each side, the computer player, or null for a person. */
   ais: [null, null],
-  player: 'tolliver',
+  player: 'bernard',
   opponent: 'skarn',
   level: 'normal',
   /**

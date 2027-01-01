@@ -9,7 +9,7 @@ import { Saints } from './effects/saints.js';
 import { Shots } from './effects/shots.js';
 
 /** The light of a shot that appears or lands: its color on the screen, and as a lamp. */
-const GLOWS = { tolliver: [[1, 0.6, 0.18], 0xffc050], teresa: [[0.5, 0.68, 1.1], 0xbcd2ff], patrick: [[0.15, 0.7, 0.22], 0x58ff7a] };
+const GLOWS = { bernard: [[1, 0.6, 0.18], 0xffc050], teresa: [[0.5, 0.68, 1.1], 0xbcd2ff], patrick: [[0.15, 0.7, 0.22], 0x58ff7a] };
 /** What a blow knocks off a fighter who wears no armor: dust from cloth, ash from the demon. Screen colors. */
 const CLOTH = { dust: [0.74, 0.67, 0.57], fleck: [0.5, 0.42, 0.34] }, ASH = { dust: [0.34, 0.27, 0.25], fleck: [0.13, 0.08, 0.07] };
 const any = (from, to) => from + Math.random() * (to - from);

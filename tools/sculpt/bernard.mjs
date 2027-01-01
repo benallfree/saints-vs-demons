@@ -1,4 +1,4 @@
-// Tolliver, the saint: a bearded monk in a folded habit and engraved bronze gauntlets.
+// Saint Bernard of Corleone: a bearded Capuchin lay brother in a folded habit and engraved bronze gauntlets.
 import { ball, chain, clamp, hoop, join, mix, mixColor, noise, noise2, rod, Sculpture, sheet, slab, smooth } from './engine.mjs';
 import { beardLine, comb, human, longBeard, scalpLine, whiskers } from './head.mjs';
 import { rope, WRIST } from './parts.mjs';

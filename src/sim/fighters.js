@@ -46,8 +46,8 @@ function saint({ reach = 0, blade = 0, power = 1, slow = 0, special, ...rest }) 
 }
 
 export const FIGHTERS = {
-  tolliver: {
-    id: 'tolliver', name: 'TOLLIVER', title: 'Brother Tolliver', specialName: 'TOLL', about: 'The ring of his bell flies across the stage.', stage: 'abbey',
+  bernard: {
+    id: 'bernard', name: 'SAINT BERNARD', title: 'Saint Bernard of Corleone', specialName: 'TOLL', about: 'The ring of his bell flies across the stage.', stage: 'abbey',
     health: 1000, walk: 1.9, back: 1.5, jump: 8.6, jumpForward: 2.9, jumpBack: 2.5, gravity: 0.42,
     hurt: { stand: STAND, crouch: CROUCH, air: AIR },
     moves: {
@@ -108,7 +108,7 @@ export const FIGHTERS = {
     },
   }),
   joan: saint({
-    id: 'joan', name: 'JOAN OF ARC', title: 'Saint Joan of Arc', specialName: 'SIEGE CHARGE', about: 'She runs at the opponent with her sword forward.', stage: 'battlefield',
+    id: 'joan', name: 'JOAN OF ARC', title: 'Saint Joan of Arc', specialName: 'SIEGE CHARGE', about: 'She levels her banner and charges, striking with its point.', stage: 'battlefield',
     walk: 2.2, back: 1.6, jump: 8.5, blade: 38, slow: 1,
     special: {
       startup: 14, active: 16, recovery: 27, rush: 5.8, reach: 170, hit: box(4, 42, 54, 16), damage: 95, chip: 15,

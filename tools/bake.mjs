@@ -7,7 +7,7 @@ import { isMainThread, parentPort, Worker } from 'node:worker_threads';
 import { join, pack } from './sculpt/engine.mjs';
 
 const WORKERS = Math.max(2, Math.min(8, availableParallelism() - 2));
-export const IDS = ['tolliver', 'skarn', 'teresa', 'joan', 'michael', 'pio', 'patrick', 'francis', 'wolf'];
+export const IDS = ['bernard', 'skarn', 'teresa', 'joan', 'michael', 'pio', 'patrick', 'francis', 'wolf'];
 const out = new URL('../build/', import.meta.url);
 const load = id => import(`./sculpt/${id}.mjs`);
 

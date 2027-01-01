@@ -48,7 +48,7 @@ Both sets of keys control Player 1. Player 2 is always the computer.
 
 Choose **1 player** to open eight full-body 3D character tiles. Browse with the mouse, arrow keys or WASD; the side panel shows the selected fighter’s biography, gameplay class, fighting style and actual special move. Click a tile to inspect it, then **Continue**, or press Enter to confirm. Tab reaches the tiles and Back/Continue buttons; Esc returns to the title.
 
-Historical saints have static previews. Tolliver, Skarn and Michael rotate slowly; reduced-motion preferences stop all turntables. These are the existing game models, not new figure assets. Bios distinguish history, Scripture and original fiction; all combat is fantasy. Sources and qualifications are in [docs/BIOGRAPHIES.md](docs/BIOGRAPHIES.md).
+Historical saints have static previews. Skarn and Michael rotate slowly; reduced-motion preferences stop all turntables. These are the existing game models, not new figure assets. Bios distinguish history, Scripture and original fiction; all combat is fantasy. Sources and qualifications are in [docs/BIOGRAPHIES.md](docs/BIOGRAPHIES.md).
 
 Confirming a fighter draws the CPU challenger, then shows the matchup and difficulty choices. Each other fighter has a 1-in-7 chance. P1 always starts on the left and uses their home stage (Skarn uses the abbey). Rematch and Restart match retain the pairing and difficulty; choosing a fighter again draws a fresh opponent.
 
@@ -62,16 +62,16 @@ title. The demo has music and sound effects, but the browser keeps the page sile
 
 | Fighter | Special move |
 |---|---|
-| Brother Tolliver | Toll: the ring of his bell flies across the stage |
+| Saint Bernard of Corleone | Toll: the ring of his bell flies across the stage |
 | Mother Teresa | Mercy: a slow light that heals her when it lands |
-| Saint Joan of Arc | Siege Charge: she runs at the opponent with her sword forward |
+| Saint Joan of Arc | Siege Charge: she levels her banner and charges, striking with its point |
 | Archangel Michael | Ascension: he flies up and forward with his sword, which stops jump attacks |
 | Padre Pio | Bilocation: he vanishes and strikes from behind |
 | Saint Patrick | Serpent Bane: a wave along the ground, which has to be blocked crouching |
 | Saint Francis | Brother Wolf: his wolf runs at the opponent |
 | Skarn the demon | Cinder Rush: he runs through shots in a cloud of fire |
 
-Each saint has a stage of their own: the abbey for Tolliver, then Calcutta, a battlefield, heaven, a chapel, Ireland and a
+Each saint has a stage of their own: the abbey for Bernard, then Calcutta, a battlefield, heaven, a chapel, Ireland and a
 forest. A fight takes 3 to 5 seconds to load when it needs a new stage.
 
 
@@ -90,7 +90,7 @@ report many keys held at once, which can drop simultaneous inputs.
 The character browser shows one character at a time, without a stage, so that the model can be checked from every side. It has
 the eight fighters and Francis's wolf. Open it in any of these ways:
 
-- Add `?characters=` and a name to the address, such as http://localhost:5180/?characters=joan. The names are `tolliver`,
+- Add `?characters=` and a name to the address, such as http://localhost:5180/?characters=joan. The names are `bernard`,
   `teresa`, `joan`, `michael`, `pio`, `patrick`, `francis`, `skarn` and `wolf`.
 - Click the figure in the bottom right corner of the title screen.
 - Press C on the title screen or while choosing a fighter.

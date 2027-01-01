@@ -185,7 +185,7 @@ export class Model extends Rig {
     this.drift = this.lift = 0;
     // How fast the fighter is turning around, smoothed.
     this.spin = 0;
-    if (id === 'tolliver') this.addHalo();
+    if (id === 'bernard') this.addHalo();
   }
 
   addHalo() {

@@ -1,4 +1,4 @@
-// The shots: the ring of Tolliver's bell, Mother Teresa's light and Saint Patrick's snakes. Francis's wolf is a model.
+// The shots: the ring of Bernard's bell, Mother Teresa's light and Saint Patrick's snakes. Francis's wolf is a model.
 import * as THREE from 'three';
 import { GRAIN, NOISE } from './fluid.js';
 

@@ -12,7 +12,7 @@ test('all eight fighters have complete, nonempty selection profiles', () => {
   assert.equal(ROSTER.length, 8);
   assert.deepEqual([...ROSTER].sort(), Object.keys(FIGHTERS).sort());
   for (const id of ROSTER) for (const key of ['origin', 'role', 'bio', 'style', 'special']) assert.ok(PROFILES[id][key]?.length > 3, `${id}: ${key}`);
-  assert.deepEqual(ROSTER.filter(id => PROFILES[id].rotate), ['tolliver', 'michael', 'skarn']);
+  assert.deepEqual(ROSTER.filter(id => PROFILES[id].rotate), ['michael', 'skarn']);
 });
 
 test('each of the other seven owns exactly one equal-width random interval', () => {
