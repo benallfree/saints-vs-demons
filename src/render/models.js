@@ -1,4 +1,4 @@
-// The two fighters: sculpted meshes from build/, bent by a skeleton that follows the poses.
+// The two fighters: sculpted meshes from models/, bent by a skeleton that follows the poses.
 import * as THREE from 'three';
 import { glowSprite } from './stage.js';
 import { headSize, SIZE, solve, solveHands, WRIST } from './poses.js';
@@ -7,8 +7,8 @@ const Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0);
 
 /** Loads one fighter's meshes and bones, or the wolf's. */
 export async function loadModel(id) {
-  const reply = await fetch(`build/${id}.bin`);
-  if (!reply.ok) throw new Error(`build/${id}.bin is missing. Start the game with npm start.`);
+  const reply = await fetch(`models/${id}.bin`);
+  if (!reply.ok) throw new Error(`models/${id}.bin is missing. Run npm run build.`);
   const data = await reply.arrayBuffer();
   const size = new DataView(data).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, size))), base = 4 + size;
   const parts = head.parts.map(p => {

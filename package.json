@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "node tools/build.mjs",
     "start": "node serve.mjs",
-    "bake": "node tools/bake.mjs",
+    "dev": "node tools/dev.mjs",
     "music": "node tools/music/build.mjs",
     "sfx": "node tools/sfx/build.mjs",
     "test": "node --test"

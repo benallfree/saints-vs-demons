@@ -1,34 +1,39 @@
-// Serves the game on this computer only. Usage: npm start, or PORT=9000 npm start
+// Serves the built game on this computer only, as a static host would. Usage: npm start, or PORT=9000 npm start
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, normalize, sep } from 'node:path';
+import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { bake } from './tools/bake.mjs';
 
-const root = fileURLToPath(new URL('.', import.meta.url));
-const port = Number(process.env.PORT ?? 5180);
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.mp3': 'audio/mpeg' };
-const allowed = ['index.html', 'sounds.html', 'style.css', 'src' + sep, 'assets' + sep, 'build' + sep, join('node_modules', 'three', 'build') + sep];
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.mp3': 'audio/mpeg', '.txt': 'text/plain', '.md': 'text/plain' };
+const isFile = f => statSync(f, { throwIfNoEntry: false })?.isFile();
 
-await bake();
-const server = createServer((req, res) => {
-  let path;
-  try {
-    path = normalize(decodeURIComponent(new URL(req.url, 'http://localhost').pathname)).replace(/^[/\\]+/, '') || 'index.html';
-  } catch {
-    path = '';
+/** Serves one of the folders in the repository. */
+export function serve(folder, port = Number(process.env.PORT ?? 5180)) {
+  const root = fileURLToPath(new URL(folder + '/', import.meta.url));
+  if (!isFile(join(root, 'index.html'))) {
+    console.error(`There is no build in ${folder}/. Run this first: npm run build`);
+    process.exit(1);
   }
-  const file = join(root, path);
-  const ok = allowed.some(a => path === a || (a.endsWith(sep) && path.startsWith(a)));
-  if (!ok || !statSync(file, { throwIfNoEntry: false })?.isFile()) {
-    res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
-    return;
-  }
-  res.writeHead(200, { 'content-type': (types[extname(file)] ?? 'application/octet-stream') + '; charset=utf-8', 'cache-control': 'no-cache' });
-  createReadStream(file).pipe(res);
-});
-server.on('error', e => {
-  console.error(e.code === 'EADDRINUSE' ? `Port ${port} is in use. Try: PORT=${port + 1} npm start` : e.message);
-  process.exit(1);
-});
-server.listen(port, '127.0.0.1', () => console.log(`Saints versus Demons: http://localhost:${port}`));
+  const server = createServer((req, res) => {
+    let path;
+    try {
+      path = normalize(decodeURIComponent(new URL(req.url, 'http://localhost').pathname)).replace(/^[/\\]+/, '') || 'index.html';
+    } catch {
+      path = '';
+    }
+    const file = join(root, path);
+    if (path.startsWith('..') || path.includes('\0') || !isFile(file)) {
+      res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
+      return;
+    }
+    res.writeHead(200, { 'content-type': (types[extname(file)] ?? 'application/octet-stream') + '; charset=utf-8', 'cache-control': 'no-cache' });
+    createReadStream(file).on('error', () => res.destroy()).pipe(res);
+  });
+  server.on('error', e => {
+    console.error(e.code === 'EADDRINUSE' ? `Port ${port} is in use. Choose another with PORT=${port + 1}` : e.message);
+    process.exit(1);
+  });
+  server.listen(port, '127.0.0.1', () => console.log(`Saints versus Demons: http://localhost:${port}`));
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) serve('dist');

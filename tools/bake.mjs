@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { isMainThread, parentPort, Worker } from 'node:worker_threads';
 import { join, pack } from './sculpt/engine.mjs';
 
-const WORKERS = Math.max(2, Math.min(8, availableParallelism() - 2)), IDS = ['tolliver', 'skarn', 'teresa', 'joan', 'michael', 'pio', 'patrick', 'francis', 'wolf'];
+const WORKERS = Math.max(2, Math.min(8, availableParallelism() - 2));
+export const IDS = ['tolliver', 'skarn', 'teresa', 'joan', 'michael', 'pio', 'patrick', 'francis', 'wolf'];
 const out = new URL('../build/', import.meta.url);
 const load = id => import(`./sculpt/${id}.mjs`);
 
@@ -25,9 +26,9 @@ const upToDate = id => {
   }
 };
 
-/** Sculpts the fighters that changed, or only those in the list. */
-export async function bake(only = IDS) {
-  const ids = only.filter(id => !upToDate(id));
+/** Sculpts the fighters that changed. */
+export async function bake() {
+  const ids = IDS.filter(id => !upToDate(id));
   if (!ids.length) return;
   console.log(`Sculpting ${ids.join(' and ')}. This only happens after a change to the models.`);
   mkdirSync(out, { recursive: true });
@@ -63,4 +64,4 @@ export async function bake(only = IDS) {
 
 if (!isMainThread) {
   parentPort.on('message', async job => parentPort.postMessage({ ...job, mesh: (await load(job.id)).pieces[job.part][job.i]() }));
-} else if (process.argv[1] === fileURLToPath(import.meta.url)) await bake(process.argv.length > 2 ? process.argv.slice(2) : IDS);
+}

@@ -4,3 +4,7 @@ node_modules/
 .DS_Store
 CLAUDE.local.md
 build/
+dist/
+dist.*/
+dev/
+dev.*/

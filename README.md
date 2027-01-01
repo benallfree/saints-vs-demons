@@ -9,10 +9,18 @@ You need Node 22 or newer.
 
 ```bash
 npm install
+npm run build
 npm start
 ```
 
-The first start takes about 30 seconds longer, because it sculpts the fighters and saves them in `build/`. Then open http://localhost:5180. To use another port, run `PORT=9000 npm start`.
+Then open http://localhost:5180. To use another port, run `PORT=9000 npm start`. The first build takes about 30 seconds, because
+it sculpts the fighters. Later builds only sculpt the fighters whose files changed.
+
+## Put it on a web host
+
+`npm run build` puts the whole game in `dist/` as static files (about 95 MB, nearly all of it the fighter models). Upload that
+folder to any web host. The game also works in a subfolder of a site. It can't be opened as a file from the disk, because
+browsers don't load JavaScript modules that way.
 
 ## Controls
 
@@ -98,6 +106,9 @@ same picture.
 
 ## Code
 
+While you work on the game, run `npm run dev` instead of `npm start`. It builds into `dev/` again after every change and reloads the
+page. During a match, a demo or a menu, the page waits until the title screen is back.
+
 - `src/sim/` is the match: rules, moves and the computer opponent. It runs 60 steps a second and doesn't draw anything.
   Move timing, damage and hit boxes are in `src/sim/fighters.js`.
 - `src/demo.js` chooses the rounds of the demo. It plays each round ahead of time without drawing it, to find one in which the
@@ -120,17 +131,17 @@ npm test
 
 ## Music
 
-The score is original. To change it, edit `src/music/score.js` and reload the page.
+The score is original. To change it, edit `src/music/score.js`.
 
 To change which recordings it uses, edit `tools/music/library.mjs` and run `npm run music`. This needs ffmpeg, and it
 downloads the recordings to `build/vsco2/` the first time (150 MB).
 
 ## Sound effects
 
-To hear each effect, run `npm start` and open http://localhost:5180/sounds.html. The page plays the recordings next to the
+To hear each effect, build and start the game and open http://localhost:5180/sounds.html. The page plays the recordings next to the
 sounds the game makes without them.
 
-To change which recordings a move uses or how loud they are, edit `src/sfx/choose.js` and reload the page.
+To change which recordings a move uses or how loud they are, edit `src/sfx/choose.js`.
 
 To add or replace recordings, edit `tools/sfx/library.mjs` and run `npm run sfx`. This needs ffmpeg, and it downloads the
 recordings to `build/sfx/` the first time (38 MB).
@@ -151,4 +162,4 @@ The instruments in the music are recordings from [VSCO 2: Community Edition](htt
 by Versilian Studios (Sam Gossner) and Ivy Audio (Simon Dalzell). They are in the public domain under CC0 1.0. The license
 text is in `assets/music/LICENSE-VSCO2.txt`.
 
-All models are made by the code in this repository. The fighters are described in `tools/sculpt/`. After changing them, run `npm run bake` and reload the page. three.js is the only dependency (MIT license).
+All models are made by the code in this repository. The fighters are described in `tools/sculpt/`. three.js is the only dependency (MIT license).
