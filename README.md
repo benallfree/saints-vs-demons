@@ -3,7 +3,9 @@
 A retro one-on-one fighting game that runs in the web browser. One of seven saints fights Skarn, a horned demon. One person
 can play either side against the computer, or two people can share a keyboard.
 
-## Play
+Play it at https://benallfree.github.io/saints-vs-demons/.
+
+## Run it on your computer
 
 You need Node 22 or newer.
 
@@ -21,6 +23,8 @@ it sculpts the fighters. Later builds only sculpt the fighters whose files chang
 `npm run build` puts the whole game in `dist/` as static files (about 23 MB). Upload that
 folder to any web host. The game also works in a subfolder of a site. It can't be opened as a file from the disk, because
 browsers don't load JavaScript modules that way.
+
+Every push to `main` runs the tests, builds the game and publishes it on GitHub Pages (`.github/workflows/pages.yml`).
 
 ## Controls
 
