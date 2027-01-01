@@ -29,23 +29,6 @@ export function person({ skin = [0.25, 0.13, 0.075], shirt = [0.5, 0.45, 0.36], 
   return f;
 }
 
-/** A sitting wolf that looks along x. About 75 units tall. */
-export function wolf() {
-  const f = new Figure(), back = [0.085, 0.082, 0.08], side = [0.17, 0.158, 0.145], pale = [0.34, 0.31, 0.27], dark = [0.03, 0.028, 0.028];
-  f.add(rod([-14, 17, 0], [5, 36, 0], 15, 13.5, { deep: 0.82 }), side, 4).add(rod([-17, 23, 0], [4, 46, 0], 9, 9.5, { deep: 0.8 }), back, 6);
-  f.add(rod([5, 36, 0], [13, 55, 0], 12, 9.5), side, 5).add(rod([12, 34, 0], [16, 50, 0], 8, 7.5, { folds: 7, cut: 0.14 }), pale, 4).add(rod([2, 46, 0], [9, 61, 0], 8, 8), back, 5);
-  for (const s of [-1, 1]) {
-    f.add(chain([[10, 32, s * 6, 6.2], [12.5, 17, s * 6.5, 3.8], [13, 5, s * 6.5, 2.9]]), side, 2.5).add(rod([13, 2.8, s * 6.5], [18, 2.2, s * 6.8], 3.3, 2.7), pale, 1.4);
-    f.add(ball([-10, 14, s * 9], [14, 12.5, 7]), side, 3).add(rod([-4, 7, s * 11], [-9, 3.6, s * 11], 4, 3.4), side, 2).add(rod([-9, 3, s * 11], [6, 2.4, s * 11.4], 3.2, 2.7), pale, 1.4);
-    f.add(rod([12.5, 71, s * 4.6], [11.5, 80, s * 5.8], 2.9, 0.5, { deep: 0.6 }), back, 1).add(rod([14, 62, s * 5], [9, 56, s * 8], 4, 2), pale, 3);
-    f.add(ball([19.8, 67.2, s * 3.1], [1.1, 0.8, 0.75]), [0.5, 0.28, 0.04], 0.2).add(ball([20.5, 67.2, s * 3.3], 0.45), dark, 0.1);
-  }
-  f.add(ball([14.5, 66, 0], [7.6, 7, 6.6]), side, 2).add(ball([13, 69.5, 0], [6.5, 4.5, 5.5]), back, 2);
-  f.add(rod([19, 64.4, 0], [28, 62, 0], 4, 2.5), side, 2).add(rod([18, 61.6, 0], [26.5, 59.8, 0], 2.9, 1.8), pale, 0.8).add(ball([30, 62.8, 0], [1.5, 1.3, 1.5]), dark, 0.3);
-  f.add(chain([[-22, 12, 4, 4.5], [-34, 6, 10, 6], [-40, 5, 22, 5.5], [-38, 5, 32, 2]]), back, 3);
-  return f;
-}
-
 /** A deer that looks along x, 95 units to the top of its back. down lowers its head to graze, antlers gives it antlers. */
 export function deer({ antlers = true, down = false } = {}) {
   const f = new Figure(), coat = [0.26, 0.14, 0.062], back = [0.25, 0.133, 0.059], pale = [0.36, 0.24, 0.14], dark = [0.03, 0.02, 0.018];

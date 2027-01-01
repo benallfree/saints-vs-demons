@@ -1,6 +1,6 @@
 // Draws a match. step() follows each simulation step, render() draws a picture.
 import * as THREE from 'three';
-import { currentMove, data, hitBox, hurtBoxes, shotBox, STAGE_W } from '../sim/match.js';
+import { currentMove, hitBox, hurtBoxes, shotBox, STAGE_W } from '../sim/match.js';
 import { Effects } from './effects.js';
 import { loadModel } from './models.js';
 import { blend, followRate, targetPose } from './poses.js';
@@ -75,9 +75,7 @@ export class View {
     });
     this.round = m.round;
     this.orbit = 0;
-    const place = data(m.fighters[0]).stage;
-    if (place !== this.place) this.stage.show?.(this.place = place);
-    this.effects.embers = this.stage.embers ?? true;
+    this.effects.embers = this.stage.embers;
     const friend = m.fighters.findIndex(f => f.id === 'francis');
     this.wolf = friend < 0 ? null : { owner: friend, x: m.fighters[friend].x - m.fighters[friend].facing * 50, z: -30, facing: m.fighters[friend].facing, speed: 0 };
     if (this.wolf) this.scene.add(this.models.wolf.group);

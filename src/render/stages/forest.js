@@ -1,6 +1,6 @@
-// A clearing in a forest: sunlight through the trees, a wolf, deer and birds, and a monastery far away.
+// A clearing in a forest: sunlight through the trees, deer and birds, and a monastery far away.
 import * as THREE from 'three';
-import { birds, deer, stand, wolf } from './figures.js';
+import { birds, deer, stand } from './figures.js';
 import { limb, rockGeometry, terrain, tint } from './geometry.js';
 import { MID } from './kit.js';
 import { fern, grass, leaves, tree } from './plants.js';
@@ -84,7 +84,6 @@ export function build(kit) {
 
 function animals(kit) {
   const fur = kit.surface('fur', { normal: 0.5, rough: 0.95, vary: 0.2 }), at = (x, z) => [MID + x, height(MID + x, z) - 0.5, z];
-  stand(kit, wolf().geometry(1), fur, [{ at: at(-118, -104), size: 0.86, turn: -0.55 }]);
   stand(kit, deer().geometry(1.2), fur, [{ at: at(52, -262), size: 0.72, turn: 2.7 }]);
   stand(kit, deer({ antlers: false, down: true }).geometry(1.2), fur, [{ at: at(128, -276), size: 0.64, turn: 3.5 }, { at: at(-60, -380), size: 0.62, turn: 0.4 }]);
   const r = kit.random;

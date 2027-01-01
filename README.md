@@ -43,6 +43,9 @@ In a one-player match, both sets of keys control your fighter.
 | Saint Francis | Brother Wolf: his wolf runs at the opponent |
 | Skarn the demon | Cinder Rush: he runs through shots in a cloud of fire |
 
+Each saint has a stage of their own: the abbey for Tolliver, then Calcutta, a battlefield, heaven, a chapel, Ireland and a
+forest. A fight takes 3 to 5 seconds to load when it needs a new stage.
+
 When two people play, player 1 chooses a saint and player 2 plays Skarn.
 
 ## Rules
@@ -52,14 +55,14 @@ round counts for both fighters.
 
 ## Limits
 
-There is one stage and one demon. Game controllers and touch screens don't work. Some keyboards can't
+There is one demon. Game controllers and touch screens don't work. Some keyboards can't
 report many keys held at once, which can drop presses when two people play.
 
 ## Code
 
 - `src/sim/` is the match: rules, moves and the computer opponent. It runs 60 steps a second and doesn't draw anything.
   Move timing, damage and hit boxes are in `src/sim/fighters.js`.
-- `src/render/` draws the match with three.js. `poses.js` holds the fighters' poses.
+- `src/render/` draws the match with three.js. `poses.js` holds the fighters' poses, and `stages/` the stages.
 - `src/sound.js` makes the sound effects and starts the music.
 - `src/music/` is the music. `score.js` holds the notes, `cue.js` chooses what to play at each point of a match, and
   `player.js` plays it. `assets/music/samples.mp3` holds the recorded instruments (3.2 MB).

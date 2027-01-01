@@ -149,6 +149,9 @@ async function fight() {
   loadingScreen();
   try {
     await view.load([game.saint, 'skarn']);
+    // Building a stage stops the page for a moment, so the loading screen has to be drawn first.
+    await new Promise(done => requestAnimationFrame(() => setTimeout(done)));
+    view.stage.show(FIGHTERS[game.saint].stage);
   } catch (e) {
     return failed(e);
   }
