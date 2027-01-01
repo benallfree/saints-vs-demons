@@ -19,7 +19,9 @@ export class View {
     this.stage = new Stage(this.scene);
     this.effects = new Effects(this.scene);
     this.models = {};
-    this.boxes = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ vertexColors: true, depthTest: false, fog: false }));
+    this.boxes = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({
+      vertexColors: true, transparent: true, opacity: 0.45, depthTest: false, fog: false, side: THREE.DoubleSide, toneMapped: false,
+    }));
     this.boxes.renderOrder = 10;
     this.boxes.frustumCulled = false;
     this.boxes.visible = false;
@@ -68,11 +70,12 @@ export class View {
   follow(m) {
     const [a, b] = m.fighters, to = this.focus;
     const celebrating = (m.phase === 'roundEnd' && m.phaseT > 75 || m.phase === 'matchEnd') && m.roundWinner !== 'draw' && m.roundWinner !== null;
-    let x = (a.x + b.x) / 2, y = 60, width = Math.max(265, Math.abs(a.x - b.x) + 118), rate = 0.1;
-    const high = Math.max(a.y, b.y);
-    if (high > 25) {
-      width = Math.max(width, 265 + (high - 25) * 1.5);
-      y += (high - 25) * 0.42;
+    let x = (a.x + b.x) / 2, y = 62, width = Math.max(275, Math.abs(a.x - b.x) + 118), rate = 0.12;
+    // A jump moves the camera back and up, so the fighter's head stays in the picture.
+    const top = Math.max(a.y, b.y) + 112, height = width / this.camera.aspect;
+    if (top > y + height / 2) {
+      width = Math.max(width, (top + 10) * this.camera.aspect);
+      y = Math.max(y, top - width / this.camera.aspect / 2);
     }
     if (celebrating) {
       x = m.fighters[m.roundWinner].x;
@@ -84,7 +87,7 @@ export class View {
     if (m.phase === 'intro' && m.phaseT < 60) width = Math.max(width, 400 - m.phaseT * 2);
     to.x += (x - to.x) * rate;
     to.y += (y - to.y) * rate;
-    to.width += (width - to.width) * rate * 0.8;
+    to.width += (width - to.width) * rate;
     // The camera turns a little toward the middle of the stage as the fight moves sideways.
     const swing = -((to.x - STAGE_W / 2) / (STAGE_W / 2)) * 0.34 + Math.sin(this.time * 0.004) * 0.05 + this.orbit * 0.75;
     to.swing += (swing - to.swing) * 0.06;
@@ -92,10 +95,10 @@ export class View {
 
   drawBoxes(m) {
     const points = [], colors = [];
-    const box = (b, color) => {
-      const c = new THREE.Color(color), [x0, x1, y0, y1] = [b.x, b.x + b.w, b.y, b.y + b.h];
-      for (const [x, y] of [[x0, y0], [x1, y0], [x1, y0], [x1, y1], [x1, y1], [x0, y1], [x0, y1], [x0, y0]]) {
-        points.push(x, y, 0);
+    const box = ({ x, y, w, h }, color) => {
+      const c = new THREE.Color(color);
+      for (const [dx, dy] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) {
+        points.push(x + dx * w, y + dy * h, 0);
         colors.push(c.r, c.g, c.b);
       }
     };

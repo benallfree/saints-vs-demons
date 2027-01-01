@@ -54,7 +54,7 @@ function buildSaint(b) {
 
   add(b.head, tube(3.2, 3.6, 6, 7), skin, [0, -7, 0]);
   add(b.head, ball(7.4, 10, 8), skin, [0, 0, 0], [], [0.95, 1.08, 0.9]);
-  add(b.head, ring(6.2, 2, 6, 12), hair, [-0.8, 3.4, 0], [Math.PI / 2, 0.15, 0], [1, 0.95, 1.3]);
+  add(b.head, ring(5, 2.7, 6, 12), hair, [-1.5, 1.6, 0], [Math.PI / 2, 0.3, 0], [0.98, 0.98, 1.7]);
   add(b.head, ball(5, 8, 6), hair, [3.6, -5.2, 0], [], [0.85, 1.05, 1.05]);
   add(b.head, spike(3.6, 7, 7), hair, [4.2, -10, 0], [Math.PI, 0, 0]);
   add(b.head, spike(1.5, 3.4, 5), skin, [7.6, -0.8, 0], [0, 0, -0.5]);

@@ -65,7 +65,7 @@ export class Effects {
     for (const f of m.fighters) {
       if (f.id === 'skarn' && f.move === 'special' && f.state === 'attack' && !m.stop) {
         for (let i = 0; i < 4; i++) {
-          this.spawn(f.x - f.facing * (4 + Math.random() * 14), 14 + Math.random() * 56, Math.random() * 20 - 8, -f.facing * (1 + Math.random() * 2), Math.random() * 1.6, 0, 16 + Math.random() * 12, 3 + Math.random() * 2.5, [0xffe27a, 0xff8a1e, 0xe03a10][i % 3], -0.05);
+          this.spawn(f.x - f.facing * (4 + Math.random() * 14), 14 + Math.random() * 56, Math.random() * 20 - 8, -f.facing * (1 + Math.random() * 2), Math.random() * 1.6, 0, 14 + Math.random() * 10, 1.8 + Math.random() * 2, [0xffe27a, 0xff8a1e, 0xe03a10][i % 3], -0.05);
         }
       }
     }

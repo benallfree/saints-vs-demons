@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Saints versus Demons</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js" } }</script>
+<script type="module" src="src/main.js"></script>
+</head>
+<body>
+<main id="screen">
+  <canvas id="view"></canvas>
+  <div id="hud" hidden>
+    <div class="side left"><div class="bar"><i class="lost"></i><i class="health"></i></div><div class="tag"><b></b><span class="pips"></span></div><div class="combo"></div></div>
+    <div id="clock">60</div>
+    <div class="side right"><div class="bar"><i class="lost"></i><i class="health"></i></div><div class="tag"><b></b><span class="pips"></span></div><div class="combo"></div></div>
+  </div>
+  <div id="call"></div>
+  <div id="menu"></div>
+  <div id="debug" hidden></div>
+</main>
+</body>
+</html>
