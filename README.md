@@ -37,7 +37,7 @@ In a one-player match, both sets of keys control your fighter.
 | Brother Tolliver | Toll: the ring of his bell flies across the stage |
 | Mother Teresa | Mercy: a slow light that heals her when it lands |
 | Saint Joan of Arc | Siege Charge: she runs at the opponent with her sword forward |
-| Archangel Michael | Ascension: he flies upward with his sword, which stops jump attacks |
+| Archangel Michael | Ascension: he flies up and forward with his sword, which stops jump attacks |
 | Padre Pio | Bilocation: he vanishes and strikes from behind |
 | Saint Patrick | Serpent Bane: a wave along the ground, which has to be blocked crouching |
 | Saint Francis | Brother Wolf: his wolf runs at the opponent |

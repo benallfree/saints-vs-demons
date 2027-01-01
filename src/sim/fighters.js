@@ -116,10 +116,10 @@ export const FIGHTERS = {
     },
   }),
   michael: saint({
-    id: 'michael', name: 'MICHAEL', title: 'Archangel Michael', specialName: 'ASCENSION', about: 'He flies upward with his sword. It stops jump attacks.', stage: 'heaven',
+    id: 'michael', name: 'MICHAEL', title: 'Archangel Michael', specialName: 'ASCENSION', about: 'He flies up and forward with his sword. It stops jump attacks.', stage: 'heaven',
     walk: 2, back: 1.5, jump: 9, jumpForward: 3.2, jumpBack: 2.8, gravity: 0.43, blade: 40, power: 1.1, slow: 1,
     special: {
-      startup: 5, active: 14, recovery: 30, rise: { up: 8.2, forward: 2 }, lag: 15, reach: 56, antiAir: true, hit: box(-4, 40, 44, 74), damage: 120, chip: 15,
+      startup: 9, active: 14, recovery: 30, rise: { up: 8.2, forward: 5 }, lag: 22, reach: 120, antiAir: true, hit: box(-4, 40, 44, 74), damage: 120, chip: 15,
       stun: 20, blockStun: 14, push: 4, stop: 12, knockdown: true,
     },
   }),
