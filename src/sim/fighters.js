@@ -47,7 +47,7 @@ function saint({ reach = 0, blade = 0, power = 1, slow = 0, special, ...rest }) 
 
 export const FIGHTERS = {
   tolliver: {
-    id: 'tolliver', name: 'TOLLIVER', title: 'Brother Tolliver', special: 'TOLL', about: 'The ring of his bell flies across the stage.', stage: 'abbey',
+    id: 'tolliver', name: 'TOLLIVER', title: 'Brother Tolliver', specialName: 'TOLL', about: 'The ring of his bell flies across the stage.', stage: 'abbey',
     health: 1000, walk: 1.9, back: 1.5, jump: 8.6, jumpForward: 2.9, jumpBack: 2.5, gravity: 0.42,
     hurt: { stand: STAND, crouch: CROUCH, air: AIR },
     moves: {
@@ -73,7 +73,7 @@ export const FIGHTERS = {
     },
   },
   skarn: {
-    id: 'skarn', name: 'SKARN', title: 'Skarn the demon', special: 'CINDER RUSH', about: 'He runs through shots in a cloud of fire.', stage: 'abbey',
+    id: 'skarn', name: 'SKARN', title: 'Skarn the demon', specialName: 'CINDER RUSH', about: 'He runs through shots in a cloud of fire.', stage: 'abbey',
     health: 1000, walk: 2.3, back: 1.8, jump: 8.8, jumpForward: 3.3, jumpBack: 2.8, gravity: 0.44,
     hurt: { stand: STAND, crouch: CROUCH, air: AIR },
     moves: {
@@ -97,7 +97,7 @@ export const FIGHTERS = {
     },
   },
   teresa: saint({
-    id: 'teresa', name: 'MOTHER TERESA', title: 'Mother Teresa', special: 'MERCY', about: 'A slow light. It heals her when it lands.', stage: 'calcutta',
+    id: 'teresa', name: 'MOTHER TERESA', title: 'Mother Teresa', specialName: 'MERCY', about: 'A slow light. It heals her when it lands.', stage: 'calcutta',
     walk: 2.1, back: 1.8, jump: 8.4, reach: -1,
     special: {
       startup: 15, active: 1, recovery: 27,
@@ -108,7 +108,7 @@ export const FIGHTERS = {
     },
   }),
   joan: saint({
-    id: 'joan', name: 'JOAN OF ARC', title: 'Saint Joan of Arc', special: 'SIEGE CHARGE', about: 'She runs at the opponent with her sword forward.', stage: 'battlefield',
+    id: 'joan', name: 'JOAN OF ARC', title: 'Saint Joan of Arc', specialName: 'SIEGE CHARGE', about: 'She runs at the opponent with her sword forward.', stage: 'battlefield',
     walk: 2.2, back: 1.6, jump: 8.5, blade: 38, slow: 1,
     special: {
       startup: 14, active: 16, recovery: 27, rush: 5.8, reach: 170, hit: box(4, 42, 54, 16), damage: 95, chip: 15,
@@ -116,7 +116,7 @@ export const FIGHTERS = {
     },
   }),
   michael: saint({
-    id: 'michael', name: 'MICHAEL', title: 'Archangel Michael', special: 'ASCENSION', about: 'He flies upward with his sword. It stops jump attacks.', stage: 'heaven',
+    id: 'michael', name: 'MICHAEL', title: 'Archangel Michael', specialName: 'ASCENSION', about: 'He flies upward with his sword. It stops jump attacks.', stage: 'heaven',
     walk: 2, back: 1.5, jump: 9, jumpForward: 3.2, jumpBack: 2.8, gravity: 0.43, blade: 40, power: 1.1, slow: 1,
     special: {
       startup: 5, active: 14, recovery: 30, rise: { up: 8.2, forward: 2 }, lag: 15, reach: 56, antiAir: true, hit: box(-4, 40, 44, 74), damage: 120, chip: 15,
@@ -124,7 +124,7 @@ export const FIGHTERS = {
     },
   }),
   pio: saint({
-    id: 'pio', name: 'PADRE PIO', title: 'Padre Pio', special: 'BILOCATION', about: 'He vanishes and strikes from behind.', stage: 'chapel',
+    id: 'pio', name: 'PADRE PIO', title: 'Padre Pio', specialName: 'BILOCATION', about: 'He vanishes and strikes from behind.', stage: 'chapel',
     walk: 1.8, back: 1.6, power: 1.05,
     special: {
       startup: 22, active: 4, recovery: 22, teleport: 13, hidden: [7, 15], reach: 340, hit: box(6, 54, 46, 20), damage: 95, chip: 15,
@@ -132,7 +132,7 @@ export const FIGHTERS = {
     },
   }),
   patrick: saint({
-    id: 'patrick', name: 'SAINT PATRICK', title: 'Saint Patrick', special: 'SERPENT BANE', about: 'A wave along the ground. Crouch to block it.', stage: 'ireland',
+    id: 'patrick', name: 'SAINT PATRICK', title: 'Saint Patrick', specialName: 'SERPENT BANE', about: 'A wave along the ground. Crouch to block it.', stage: 'ireland',
     walk: 1.7, back: 1.4, jump: 8.3, reach: 4, power: 1.1, slow: 1, health: 1050,
     special: {
       startup: 14, active: 1, recovery: 33,
@@ -143,7 +143,7 @@ export const FIGHTERS = {
     },
   }),
   francis: saint({
-    id: 'francis', name: 'SAINT FRANCIS', title: 'Saint Francis', special: 'BROTHER WOLF', about: 'His wolf runs at the opponent.', stage: 'forest',
+    id: 'francis', name: 'SAINT FRANCIS', title: 'Saint Francis', specialName: 'BROTHER WOLF', about: 'His wolf runs at the opponent.', stage: 'forest',
     walk: 2.3, back: 2, jump: 8.8, jumpForward: 3.2, reach: 1, power: 1.05,
     special: {
       startup: 16, active: 1, recovery: 30,

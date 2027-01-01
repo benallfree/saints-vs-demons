@@ -105,11 +105,25 @@ export class Sculpture {
     const names = [...new Set(this.shapes.map(s => s.bone))];
     this.bones = names.map(name => ({ name, ...this.rest[name], shapes: this.shapes.filter(s => s.bone === name), p: [0, 0, 0] }));
     const index = new Map(names.map((n, i) => [n, i]));
-    for (const s of this.shapes) s.b = index.get(s.bone);
+    for (const s of this.shapes) {
+      s.b = index.get(s.bone);
+      const b = this.bones[s.b], c = s.shape.center;
+      s.middle = [0, 1, 2].map(k => b.origin[k] + b.x[k] * c[0] + b.y[k] * c[1] + b.z[k] * c[2]);
+    }
+    this.all = this.withBones(this.shapes);
   }
 
-  toBones(x, y, z) {
-    for (const b of this.bones) {
+  withBones(shapes) {
+    return { shapes, bones: [...new Set(shapes.map(s => s.b))].map(i => this.bones[i]) };
+  }
+
+  /** The shapes that can matter within r of a point. */
+  around(x, y, z, r) {
+    return this.withBones(this.shapes.filter(s => Math.hypot(x - s.middle[0], y - s.middle[1], z - s.middle[2]) < r + s.shape.reach + s.blend + 9));
+  }
+
+  toBones(x, y, z, bones) {
+    for (const b of bones) {
       const dx = x - b.origin[0], dy = y - b.origin[1], dz = z - b.origin[2];
       b.p[0] = dx * b.x[0] + dy * b.x[1] + dz * b.x[2];
       b.p[1] = dx * b.y[0] + dy * b.y[1] + dz * b.y[2];
@@ -118,8 +132,8 @@ export class Sculpture {
   }
 
   /** Distance at a point of the rest pose. With info, also the blended surface and the distance to each bone. */
-  at(x, y, z, info) {
-    this.toBones(x, y, z);
+  at(x, y, z, info, among = this.all) {
+    this.toBones(x, y, z, among.bones);
     let d = 1e3, bump = 0;
     if (info) {
       info.color = [0.5, 0.5, 0.5];
@@ -127,7 +141,7 @@ export class Sculpture {
       info.rough = info.metal = info.glow = info.kind = 0;
       info.near = this.bones.map(() => 1e3);
     }
-    for (const s of this.shapes) {
+    for (const s of among.shapes) {
       const p = this.bones[s.b].p, { center: c, reach } = s.shape;
       const far = Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) - reach;
       if (s.cut) {
@@ -179,15 +193,17 @@ export class Sculpture {
     const [lo, hi] = this.bounds(), n = lo.map((v, k) => Math.ceil((hi[k] - v) / cell) + 2);
     const [nx, ny, nz] = n, grid = new Float32Array(nx * ny * nz).fill(50), id = (i, j, k) => i + nx * (j + ny * k);
     // Blocks far from the surface are skipped after one look at their middle.
-    const B = 6, diagonal = (B / 2 + 1) * cell * Math.sqrt(3) * 1.5 + 2;
+    const B = 4, diagonal = (B / 2 + 1) * cell * Math.sqrt(3) * 1.5 + 2;
     for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
-      const mid = this.at(lo[0] + (i + B / 2) * cell, lo[1] + (j + B / 2) * cell, lo[2] + (k + B / 2) * cell);
+      const center = [lo[0] + (i + B / 2) * cell, lo[1] + (j + B / 2) * cell, lo[2] + (k + B / 2) * cell];
+      const mid = this.at(...center, null, this.around(...center, diagonal));
       if (Math.abs(mid) > diagonal) {
         if (mid < 0) for (let c = k; c < Math.min(nz, k + B); c++) for (let b = j; b < Math.min(ny, j + B); b++) for (let a = i; a < Math.min(nx, i + B); a++) grid[id(a, b, c)] = -50;
         continue;
       }
+      const near = this.around(...center, B * cell);
       for (let c = k; c < Math.min(nz, k + B); c++) for (let b = j; b < Math.min(ny, j + B); b++) for (let a = i; a < Math.min(nx, i + B); a++) {
-        grid[id(a, b, c)] = this.at(lo[0] + a * cell, lo[1] + b * cell, lo[2] + c * cell);
+        grid[id(a, b, c)] = this.at(lo[0] + a * cell, lo[1] + b * cell, lo[2] + c * cell, null, near);
       }
     }
     const cellVertex = new Map(), points = [], index = [];
@@ -225,14 +241,16 @@ export class Sculpture {
 
   finish(points, index, cell, links, softness) {
     const out = emptyMesh();
-    const e = cell * 0.45, info = {};
+    const e = cell * 0.45, info = {}, lists = new Map(), room = 5;
     for (const p of points) {
-      const [x, y, z] = p;
-      const n = unit([this.at(x + e, y, z) - this.at(x - e, y, z), this.at(x, y + e, z) - this.at(x, y - e, z), this.at(x, y, z + e) - this.at(x, y, z - e)]);
+      const [x, y, z] = p, box = p.map(v => Math.floor(v / room)), key = box.join();
+      if (!lists.has(key)) lists.set(key, this.around(...box.map(v => (v + 0.5) * room), room));
+      const list = lists.get(key), at = (a, b, c) => this.at(a, b, c, null, list);
+      const n = unit([at(x + e, y, z) - at(x - e, y, z), at(x, y + e, z) - at(x, y - e, z), at(x, y, z + e) - at(x, y, z - e)]);
       // Creases get less light: look along the normal for nearby surface.
       let shade = 0;
-      for (const [far, weight] of [[0.7, 0.5], [1.8, 0.35], [4, 0.3]]) shade += weight * clamp((far - this.at(x + n[0] * far, y + n[1] * far, z + n[2] * far)) / far);
-      this.at(x, y, z, info);
+      for (const [far, weight] of [[0.7, 0.5], [1.8, 0.35], [4, 0.3]]) shade += weight * clamp((far - at(x + n[0] * far, y + n[1] * far, z + n[2] * far)) / far);
+      this.at(x, y, z, info, list);
       const light = 1 - 0.55 * clamp(shade) * info.shade;
       const near = Math.min(...info.near), main = info.near.indexOf(near), allowed = links?.[this.bones[main].name];
       let w = this.bones.map((b, i) => [b.name, i === main || allowed?.includes(b.name) ? Math.exp(-(info.near[i] - near) / softness) : 0]);

@@ -1,5 +1,6 @@
 // Tolliver, the saint: a bearded monk in a folded habit and engraved bronze gauntlets.
 import { ball, chain, clamp, hoop, mix, mixColor, noise, noise2, rod, Sculpture, sheet, slab, smooth } from './engine.mjs';
+import { rope } from './parts.mjs';
 import { LINKS, REST } from './rest.mjs';
 
 const fold = (x, y, z, a, b) => Math.abs(noise2(x * a + 4, y * b, z * a) - 0.5) * 2;
@@ -175,33 +176,6 @@ function boot(b) {
   for (const [x, y] of [[2, 1.1], [3.7, 0.2], [5.3, -0.4]]) s.add(on, chain([-1, -0.5, 0, 0.5, 1].map(t => [x - 0.3 * t * t, y - t * t * 2.3, t * 2.75, 0.42])), leather, 0.15);
   s.add(on, slab([2.3, 1.3, 0], [0.7, 0.3, 0.8], 0.15), bronze, 0.1);
   return s.mesh(0.33, null);
-}
-
-const upper = { ...Object.fromEntries(['torso', 'skirt'].map(k => [k, REST[k]])) };
-
-/** The rope belt in three pieces: two turns around the waist, then the knot with its hanging ends. */
-function rope(piece) {
-  const cord = { color: (x, y, z) => mixColor([0.38, 0.29, 0.16], [0.84, 0.75, 0.52], noise(x * 3, y * 3, z * 3)), rough: 0.9, kind: 2 };
-  const wound = (center, turns, n, radius = 0.5) => [0, 1, 2].map(c => chain(Array.from({ length: n + 1 }, (_, i) => {
-    const t = i / n, a = t * turns * Math.PI * 2 + (c * Math.PI * 2) / 3, [p, u, v] = center(t);
-    return [0, 1, 2].map(k => p[k] + u[k] * Math.cos(a) * radius + v[k] * Math.sin(a) * radius).concat(radius * 1.05);
-  })));
-  const s = new Sculpture(upper);
-  const around = y => t => {
-    const a = t * Math.PI * 2, d = [Math.cos(a), 0, Math.sin(a)];
-    return [[d[0] * 7.3, y + Math.cos(a) * 0.3, d[2] * 8.5], d, [0, 1, 0]];
-  };
-  if (piece < 2) {
-    for (const c of wound(around([0.6, 2.4][piece]), 21, 126)) s.add('skirt', c, cord, 0.12);
-    return s.mesh(0.3, null);
-  }
-  s.add('skirt', chain([[7.7, 2.7, 1.6, 0.95], [8.6, 1.4, 2.8, 1.05], [8.1, 0, 3.8, 0.95], [7.5, 1.3, 3.3, 0.95]]), cord, 0.25);
-  for (const [z, end] of [[2.3, -19], [3.8, -15]]) {
-    for (const c of wound(t => [[8.4 + Math.sin(t * 3) * 0.5, mix(0.5, end, t), z + Math.sin(t * 5) * 0.3], [1, 0, 0], [0, 0, 1]], 8, 44, 0.42)) s.add('skirt', c, cord, 0.12);
-    for (const k of [0.35, 0.5, 0.65]) s.add('skirt', ball([8.4 + Math.sin(k * 3) * 0.5, mix(0.5, end, k), z + Math.sin(k * 5) * 0.3], [1.1, 0.95, 1.1]), cord, 0.2);
-    for (let i = 0; i < 9; i++) s.add('skirt', rod([8.5, end, z], [8.5 + Math.cos(i * 0.7) * 0.8, end - 2.6, z + Math.sin(i * 0.7) * 0.8], 0.28, 0.16), cord, 0.12);
-  }
-  return s.mesh(0.3, null);
 }
 
 /** The habit from the belt to below the knee. Each side follows its own leg, and the cloth stretches between them. */

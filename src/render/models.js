@@ -5,7 +5,7 @@ import { SIZE, solve } from './poses.js';
 
 const Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0);
 
-/** Loads one fighter's meshes and bones. */
+/** Loads one fighter's meshes and bones, or the wolf's. */
 export async function loadModel(id) {
   const reply = await fetch(`build/${id}.bin`);
   if (!reply.ok) throw new Error(`build/${id}.bin is missing. Start the game with npm start.`);
@@ -23,13 +23,13 @@ export async function loadModel(id) {
     g.setIndex(new THREE.BufferAttribute(new Uint32Array(data, base + p.index, p.indices), 1));
     return { name: p.name, geometry: g };
   });
-  return new Model(id, head.bones, parts);
+  return id === 'wolf' ? new Wolf(id, head.bones, parts) : new Model(id, head.bones, parts);
 }
 
 // Fine surface detail by kind of material, as a height over the skin. It sticks to the body because it uses the rest pose.
 const DETAIL = `
   varying vec3 vRest; varying vec3 vTint; varying vec3 vSurf; flat varying float vKind;
-  uniform float pulse;
+  uniform float pulse; uniform vec3 glowColor;
   float h1(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
   float n1(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
     return mix(mix(mix(h1(i), h1(i + vec3(1,0,0)), f.x), mix(h1(i + vec3(0,1,0)), h1(i + vec3(1,1,0)), f.x), f.y),
@@ -60,16 +60,18 @@ const DETAIL = `
     return normalize(abs(det) * N - sign(det) * (dH.x * r1 + dH.y * r2));
   }`;
 
-function material(pulse, options = {}) {
+function material(uniforms, options = {}) {
   const m = new THREE.MeshStandardMaterial({ emissive: 0x000000, envMapIntensity: 1, ...options });
   m.onBeforeCompile = s => {
-    s.uniforms.pulse = pulse;
+    Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec4 tint; attribute vec4 surface;
+        attribute vec4 tint; attribute vec4 surface; uniform float ground;
         varying vec3 vRest; varying vec3 vTint; varying vec3 vSurf; flat varying float vKind;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vRest = position; vTint = tint.rgb; vSurf = surface.rgb; vKind = floor(surface.a * 255. + .5);`);
+        vRest = position; vTint = tint.rgb; vSurf = surface.rgb; vKind = floor(surface.a * 255. + .5);`)
+      // Cloth that would sink through the floor lies on it instead.
+      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed.y = max(transformed.y, ground + .25);');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>' + DETAIL)
       .replace('#include <color_fragment>', `diffuseColor.rgb = pow(vTint, vec3(2.2));
@@ -78,15 +80,15 @@ function material(pulse, options = {}) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vSurf.x + (n1(vRest * 1.7) - .5) * .18, .05, 1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.y;')
       .replace('#include <normal_fragment_maps>', 'normal = roughen(-vViewPosition, normal, faceDirection);')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1., .2, .015) * hot * pulse + vec3(.3, .25, .03) * pow(hot, 5.) * pulse;');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += glowColor * hot * pulse + vec3(.3, .25, .03) * pow(hot, 5.) * pulse;');
   };
   return m;
 }
 
 const gold = () => new THREE.MeshStandardMaterial({ color: 0xd9973f, metalness: 0.9, roughness: 0.25 });
 
-/** A fighter in the scene. place() puts every bone where the pose says. */
-export class Model {
+/** Meshes bent by a set of bones. */
+class Rig {
   constructor(id, bones, parts) {
     this.id = id;
     this.group = new THREE.Group();
@@ -100,10 +102,11 @@ export class Model {
     });
     this.group.updateMatrixWorld(true);
     const skeleton = new THREE.Skeleton(list);
-    this.pulse = { value: 1 };
+    const glowColor = new THREE.Color(...(id === 'skarn' ? [1, 0.2, 0.015] : [1, 0.62, 0.12]));
+    this.uniforms = { pulse: { value: 1 }, ground: { value: 0 }, glowColor: { value: glowColor } };
     this.materials = [];
     for (const { name, geometry } of parts) {
-      const m = material(this.pulse, name === 'cloth' ? { side: THREE.DoubleSide } : {});
+      const m = material(this.uniforms, name === 'cloth' ? { side: THREE.DoubleSide } : {});
       const mesh = new THREE.SkinnedMesh(geometry, m);
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false;
@@ -111,8 +114,25 @@ export class Model {
       mesh.bind(skeleton, new THREE.Matrix4());
       this.materials.push(m);
     }
-    this.tail = bones.filter(b => b.name.startsWith('tail')).map(b => this.bones[b.name]);
-    for (const b of list) b.scale.setScalar(SIZE[id]);
+    for (const b of list) b.scale.setScalar(SIZE[id] ?? 1);
+  }
+
+  /** Lights the whole figure up, from 0 to 1. */
+  flash(amount) {
+    for (const m of this.materials) m.emissive.setRGB(0.8 * amount, 0.72 * amount, 0.6 * amount);
+  }
+}
+
+/** A fighter in the scene. place() puts every bone where the pose says. */
+export class Model extends Rig {
+  constructor(id, bones, parts) {
+    super(id, bones, parts);
+    const chain = name => bones.filter(b => b.name.startsWith(name)).map(b => this.bones[b.name]);
+    this.tail = chain('tail');
+    this.cape = chain('cape');
+    this.flag = chain('flag');
+    // How fast the fighter is moving forward and up, smoothed, for the things that trail behind.
+    this.drift = this.lift = 0;
     if (id === 'tolliver') this.addHalo();
   }
 
@@ -151,7 +171,14 @@ export class Model {
   }
 
   place(pose, { x, y, facing, time, shake = 0 }) {
-    const j = solve(pose, this.id), b = this.bones;
+    const j = solve(pose, this.id), b = this.bones, size = SIZE[this.id];
+    this.uniforms.ground.value = -y;
+    if (time !== this.lastTime) {
+      const limit = v => Math.max(-7, Math.min(7, v));
+      this.drift += (limit((x - (this.lastX ?? x)) * facing) - this.drift) * 0.12;
+      this.lift += (limit(y - (this.lastY ?? y)) - this.lift) * 0.15;
+      Object.assign(this, { lastX: x, lastY: y, lastTime: time });
+    }
     this.group.position.set(x + shake, y, 0);
     // Mirroring instead of turning keeps the chest toward the camera on both sides.
     this.group.scale.set(facing, 1, 1);
@@ -184,7 +211,15 @@ export class Model {
       foot.rotation.set(0, s === 'B' ? -0.35 : -0.1, raised * (shin + Math.PI / 2) * 0.8);
     }
     if (this.tail.length) this.swingTail(j.hip, pose, time);
-    this.pulse.value = 1.5 + 0.5 * Math.sin(time * 0.07);
+    if (this.cape.length) this.swingCape(pose, size, time);
+    if (b.wingB) this.beatWings(size, time, y);
+    if (b.sword) {
+      // The hand holds the grip a little beyond the wrist.
+      this.grip(b.sword, j.elbowB, j.handB, size);
+      b.sword.rotation.set(0, 0, pose.weapon - Math.PI / 2);
+    }
+    if (b.staff) this.holdStaff(pose, j, size, y, time);
+    this.uniforms.pulse.value = 1.5 + 0.5 * Math.sin(time * 0.07);
     if (this.bell) this.bell.rotation.set(Math.sin(time * 0.09) * 0.12, 0, pose.lean * 0.35 - pose.roll + Math.sin(time * 0.07) * 0.1);
   }
 
@@ -200,8 +235,74 @@ export class Model {
     });
   }
 
-  /** Lights the whole figure up, from 0 to 1. */
-  flash(amount) {
-    for (const m of this.materials) m.emissive.setRGB(0.8 * amount, 0.72 * amount, 0.6 * amount);
+  grip(bone, elbow, wrist, size) {
+    const d = wrist.map((v, i) => v - elbow[i]), l = Math.hypot(...d) || 1;
+    bone.position.set(...wrist.map((v, i) => v + (d[i] / l) * 3.1 * size));
+  }
+
+  /** The staff stands upright and slides through the hand, so that its foot stays above the floor. */
+  holdStaff(pose, j, size, y, time) {
+    const staff = this.bones.staff, angle = Math.PI / 2 + 0.05 + pose.roll - pose.lean * 0.35, up = Math.sin(angle);
+    this.grip(staff, j.elbowF, j.handF, size);
+    const below = Math.min(58 * size, up > 0.25 ? (staff.position.y - 1 + y * 0.6) / up : 58 * size);
+    staff.rotation.set(0, 0, angle - Math.PI / 2);
+    staff.position.x -= Math.cos(angle) * below;
+    staff.position.y -= up * below;
+    if (!this.flag.length) return;
+    const at = staff.position.clone(), move = new THREE.Vector3(), wind = Math.min(1, Math.abs(this.drift) * 0.2);
+    at.add(move.set(0, 103 * size, 0).applyEuler(staff.rotation));
+    this.flag.forEach((bone, i) => {
+      bone.position.copy(at);
+      const droop = (0.1 + i * 0.05) * (1 - wind) - this.lift * 0.04;
+      bone.rotation.set(0, Math.sin(time * 0.1 - i * 1.05) * (0.16 + i * 0.1), pose.roll * 0.7 + droop + Math.sin(time * 0.07 - i * 0.8) * 0.06);
+      at.add(move.set(-10.5 * size, 0, 0).applyEuler(bone.rotation));
+    });
+  }
+
+  /** The cape hangs from the shoulders and trails behind when the fighter moves. */
+  swingCape(pose, size, time) {
+    const torso = this.bones.torso, at = new THREE.Vector3(-7, 23, 0).multiplyScalar(size).applyQuaternion(torso.quaternion).add(torso.position), move = new THREE.Vector3();
+    const q = new THREE.Quaternion(), twist = new THREE.Quaternion().setFromAxisAngle(Y, -pose.twist * 0.8);
+    const back = 0.1 + Math.max(-0.1, this.drift * 0.14) + Math.max(-0.1, Math.min(0.9, -this.lift * 0.14));
+    this.cape.forEach((bone, i) => {
+      const swing = -back * (0.55 + i * 0.28) - 0.05 * Math.sin(time * 0.055 - i * 0.8) * (1 + i * 0.5) - Math.max(0, pose.lean) * 0.35 * (i ? 0.5 : 1);
+      bone.position.copy(at);
+      bone.quaternion.setFromAxisAngle(Z, Math.max(-1.5, swing) + pose.roll * 0.6).multiply(twist);
+      at.add(move.set(0, -11 * size, 0).applyQuaternion(q.copy(bone.quaternion)));
+    });
+  }
+
+  beatWings(size, time, y) {
+    const torso = this.bones.torso, flying = Math.min(1, y / 25), beat = Math.sin(time * (flying > 0.1 ? 0.3 : 0.05)) * (0.05 + flying * 0.35);
+    for (const [name, q] of [['wingF', -1], ['wingB', 1]]) {
+      const bone = this.bones[name];
+      bone.position.set(-5.5, 17, q * 3.5).multiplyScalar(size).applyQuaternion(torso.quaternion).add(torso.position);
+      bone.quaternion.copy(torso.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(q * (0.12 + beat * 0.5), q * (0.38 + beat), beat * 0.6 - 0.12 * flying - (q < 0 ? 0.5 : 0), 'YXZ')));
+    }
+  }
+}
+
+/** The wolf runs, or stands and breathes when speed is 0. */
+class Wolf extends Rig {
+  place({ x, y, z, facing, speed, time }) {
+    const b = this.bones, t = time * 0.42, run = Math.min(1, speed / 4);
+    this.group.position.set(x, y, z);
+    this.group.scale.set(facing, 1, 1);
+    this.uniforms.ground.value = -y;
+    const bob = Math.sin(t) * 2.4 * run + Math.sin(time * 0.06) * 0.25 * (1 - run), pitch = Math.cos(t) * 0.13 * run;
+    b.body.position.set(0, 22 + bob, 0);
+    b.body.rotation.set(0, 0, pitch);
+    const attach = (bone, px, py, pz = 0) => bone.position.set(px, py, pz).applyEuler(b.body.rotation).add(b.body.position);
+    attach(b.head, 17, 7);
+    b.head.rotation.set(0, (1 - run) * (0.25 + Math.sin(time * 0.017) * 0.25), -0.25 * run - pitch * 0.5 + Math.sin(time * 0.06) * 0.02);
+    attach(b.tail, -15, 3);
+    b.tail.rotation.set(0, Math.sin(time * 0.09) * 0.2 * (1 - run), 0.35 - 0.75 * run + Math.sin(t) * 0.15 * run);
+    for (const [name, px, pz, phase] of [['legFF', 11, -3.6, 0], ['legFB', 11, 3.6, 0.7], ['legBF', -11, -3.4, 2.9], ['legBB', -11, 3.4, 3.6]]) {
+      const swing = Math.sin(t + phase) * 0.95 * run, rear = name.startsWith('legB'), lower = this.bones[name + '2'];
+      attach(b[name], px, -2, pz);
+      b[name].rotation.set(0, 0, swing);
+      lower.position.set(rear ? -1.5 : 0, -10, 0).applyEuler(b[name].rotation).add(b[name].position);
+      lower.rotation.set(0, 0, swing - Math.max(0, Math.cos(t + phase)) * 1.1 * run);
+    }
   }
 }

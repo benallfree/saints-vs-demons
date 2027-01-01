@@ -5,13 +5,15 @@ import { fileURLToPath } from 'node:url';
 import { isMainThread, parentPort, Worker } from 'node:worker_threads';
 import { join, pack } from './sculpt/engine.mjs';
 
-const WORKERS = 4, IDS = ['tolliver', 'skarn'];
+const WORKERS = 4, IDS = ['tolliver', 'skarn', 'teresa', 'joan', 'michael', 'pio', 'patrick', 'francis', 'wolf'];
 const out = new URL('../build/', import.meta.url);
 const load = id => import(`./sculpt/${id}.mjs`);
 
 function stamp(id) {
   const h = createHash('sha256');
-  for (const f of ['bake.mjs', 'sculpt/engine.mjs', 'sculpt/rest.mjs', `sculpt/${id}.mjs`]) h.update(readFileSync(new URL(f, import.meta.url)));
+  const own = readFileSync(new URL(`sculpt/${id}.mjs`, import.meta.url), 'utf8');
+  h.update(own);
+  for (const f of ['bake.mjs', 'sculpt/engine.mjs', 'sculpt/rest.mjs', ...(own.includes("'./parts.mjs'") ? ['sculpt/parts.mjs'] : [])]) h.update(readFileSync(new URL(f, import.meta.url)));
   return h.digest('hex');
 }
 const upToDate = id => {

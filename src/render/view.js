@@ -1,6 +1,6 @@
 // Draws a match. step() follows each simulation step, render() draws a picture.
 import * as THREE from 'three';
-import { hitBox, hurtBoxes, shotBox, STAGE_W } from '../sim/match.js';
+import { currentMove, data, hitBox, hurtBoxes, shotBox, STAGE_W } from '../sim/match.js';
 import { Effects } from './effects.js';
 import { loadModel } from './models.js';
 import { blend, followRate, targetPose } from './poses.js';
@@ -32,11 +32,18 @@ export class View {
     this.focus = { x: STAGE_W / 2, y: 58, width: 300, swing: 0 };
     this.orbit = 0;
     this.orbitSide = 1;
+    /** The side to show close up while a player chooses a fighter, or null. */
+    this.closeUp = null;
   }
 
-  /** Loads the fighters. Call it once, before start(). */
+  /** Loads the fighters that aren't loaded yet. A match can start once its fighters are loaded. */
   async load(ids) {
-    await Promise.all(ids.map(async id => { this.models[id] = await loadModel(id); }));
+    const wanted = ids.includes('francis') ? [...ids, 'wolf'] : ids;
+    this.loading ??= {};
+    await Promise.all(wanted.map(id => (this.loading[id] ??= loadModel(id).then(model => { this.models[id] = model; }, e => {
+      delete this.loading[id];
+      throw e;
+    }))));
   }
 
   /** A small surrounding of soft lights, so that metal and wet surfaces have something to reflect. */
@@ -68,6 +75,28 @@ export class View {
     });
     this.round = m.round;
     this.orbit = 0;
+    const place = data(m.fighters[0]).stage;
+    if (place !== this.place) this.stage.show?.(this.place = place);
+    this.effects.embers = this.stage.embers ?? true;
+    const friend = m.fighters.findIndex(f => f.id === 'francis');
+    this.wolf = friend < 0 ? null : { owner: friend, x: m.fighters[friend].x - m.fighters[friend].facing * 50, z: -30, facing: m.fighters[friend].facing, speed: 0 };
+    if (this.wolf) this.scene.add(this.models.wolf.group);
+  }
+
+  /** The wolf waits behind Francis, runs when he is sent, and comes back. */
+  moveWolf(m) {
+    const w = this.wolf, f = m.fighters[w.owner], shot = m.shots.find(s => s.owner === w.owner);
+    if (shot) {
+      Object.assign(w, { x: shot.x + shot.facing * 8, facing: shot.facing, speed: shot.spec.speed });
+      w.z += (2 - w.z) * 0.25;
+      return;
+    }
+    const gap = f.x - f.facing * 50 - w.x, near = Math.abs(gap) < 7;
+    const step = near ? gap * 0.06 : Math.sign(gap) * Math.min(5, 1 + Math.abs(gap) * 0.06);
+    w.x += step;
+    w.z += (-30 - w.z) * 0.1;
+    w.speed += ((near ? 0 : Math.abs(step) + 1.5) - w.speed) * 0.2;
+    w.facing = near ? f.facing : Math.sign(gap);
   }
 
   step(m) {
@@ -90,6 +119,7 @@ export class View {
       });
     }
     for (const v of this.fighters) v.flash = Math.max(0, v.flash - 0.22);
+    if (this.wolf && !m.stop) this.moveWolf(m);
     this.effects.step(m);
     this.follow(m);
   }
@@ -113,6 +143,11 @@ export class View {
       this.orbitSide = m.fighters[m.roundWinner].facing;
       this.orbit = Math.min(1, this.orbit + 0.008);
     } else this.orbit *= 0.9;
+    if (this.closeUp !== null) {
+      x = m.fighters[this.closeUp].x + (this.closeUp ? -14 : 14);
+      width = 250;
+      y = 50;
+    }
     if (m.phase === 'intro' && m.phaseT < 60) width = Math.max(width, 400 - m.phaseT * 2);
     to.x += (x - to.x) * rate;
     to.y += (y - to.y) * rate;
@@ -156,7 +191,10 @@ export class View {
       const struck = m.stop > 0 && f.state !== 'attack' && v.flash > 0;
       v.model.place(v.pose, { x: f.x, y: f.y, facing: f.facing, time: this.time, shake: struck ? (this.time % 2 ? 2 : -2) : 0 });
       v.model.flash(v.flash * 0.75);
+      const hidden = currentMove(f)?.hidden;
+      v.model.group.visible = !(hidden && f.t >= hidden[0] && f.t < hidden[1]) && (this.closeUp === null || this.closeUp === i);
     });
+    if (this.wolf) this.models.wolf.place({ ...this.wolf, y: 0, time: this.time });
     this.effects.draw();
     this.stage.update(this.time / 60, this.focus.x);
     if (this.boxes.visible) this.drawBoxes(m);

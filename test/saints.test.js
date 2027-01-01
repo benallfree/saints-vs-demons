@@ -83,3 +83,7 @@ test('the computer finishes matches with every saint and uses the special move',
     assert.ok(used > 0, saint);
   }
 });
+
+test('every fighter has the texts that the selection screen shows', () => {
+  for (const f of Object.values(FIGHTERS)) for (const key of ['name', 'title', 'specialName', 'about', 'stage']) assert.equal(typeof f[key], 'string', `${f.id} ${key}`);
+});

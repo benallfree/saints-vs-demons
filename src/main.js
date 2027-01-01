@@ -1,5 +1,6 @@
 // Ties the match, the picture, the sound, the keyboard and the menus together.
 import { aiInput, createAI, LEVELS } from './sim/ai.js';
+import { FIGHTERS, SAINTS } from './sim/fighters.js';
 import { createMatch, data, FIGHT_CALL, STEPS_PER_SECOND, stepMatch, WINS_NEEDED } from './sim/match.js';
 import { Keyboard } from './keys.js';
 import { Sound } from './sound.js';
@@ -14,9 +15,12 @@ const game = {
   /** For each side, the computer player, or null for a person. */
   ais: [null, null],
   human: 0,
+  saint: 'tolliver',
   twoPlayers: false,
   level: 'normal',
   demo: true,
+  /** True while a player chooses a fighter: both stand still and the clock doesn't run. */
+  preview: false,
   paused: false,
   frozen: false,
   stepOnce: false,
@@ -25,8 +29,9 @@ let seed = Date.now() % 1e9;
 
 function begin(demo) {
   game.demo = demo;
-  game.paused = false;
-  game.match = createMatch();
+  game.paused = game.preview = false;
+  view.closeUp = null;
+  game.match = createMatch({ saint: demo ? demoSaint() : game.saint });
   const ai = () => createAI(demo ? 'normal' : game.level, seed++);
   game.ais = [0, 1].map(i => (demo || (!game.twoPlayers && i !== game.human) ? ai() : null));
   view.start(game.match);
@@ -35,6 +40,30 @@ function begin(demo) {
   hud.hidden = demo;
   sound.quiet(false);
   keys.clear();
+}
+
+/** A saint for the match behind the title: any that is already loaded. */
+function demoSaint() {
+  const ready = SAINTS.filter(id => view.models[id] && (id !== 'francis' || view.models.wolf));
+  return ready[Math.floor(Math.random() * ready.length)];
+}
+
+/** Shows a fighter close up while the player chooses. */
+let wanted = null;
+async function preview(id) {
+  wanted = id;
+  const saint = id === 'skarn' ? game.match.fighters[0].id : id;
+  await view.load([saint]);
+  if (wanted !== id) return;
+  if (!game.preview || game.match.fighters[0].id !== saint) {
+    begin(true);
+    game.match = createMatch({ saint });
+    game.match.phase = 'fight';
+    game.ais = [null, null];
+    game.preview = true;
+    view.start(game.match);
+  }
+  view.closeUp = id === 'skarn' ? 1 : 0;
 }
 
 // Menus
@@ -50,14 +79,16 @@ The special move also works as down, down-forward, forward and a punch. Esc paus
 
 let current = null, chosen = 0;
 
-function open(title, items, { low = false, extra = '', back = null, start = 0 } = {}) {
-  current = { items, back };
+function open(title, items, { low = false, extra = '', back = null, start = 0, columns = 1, onMark = null, style = '' } = {}) {
+  current = { items, back, columns, onMark };
+  wanted = null;
   chosen = start;
   screen.classList.remove('fighting');
-  menu.className = 'open' + (low ? ' low' : '');
-  menu.innerHTML = title + items.map(i => `<button tabindex="-1">${i[0]}</button>`).join('') + extra;
+  menu.className = `open ${low ? 'low' : ''} ${style}`;
+  const buttons = items.map(i => `<button tabindex="-1">${i[0]}</button>`).join('');
+  menu.innerHTML = title + (columns > 1 ? `<div class="grid">${buttons}</div>` : buttons) + extra;
   menu.querySelectorAll('button').forEach((b, i) => {
-    b.onmouseenter = () => mark(i);
+    b.onmouseenter = () => i !== chosen && mark(i);
     b.onclick = () => choose(i);
   });
   mark(start);
@@ -65,6 +96,7 @@ function open(title, items, { low = false, extra = '', back = null, start = 0 } 
 function mark(i) {
   chosen = i;
   menu.querySelectorAll('button').forEach((b, k) => b.classList.toggle('on', k === i));
+  current.onMark?.(i);
 }
 function choose(i) {
   sound.unlock();
@@ -78,26 +110,62 @@ function close() {
 }
 
 function title() {
-  if (!game.demo || !game.match) begin(true);
+  if (!game.demo || !game.match || game.preview) begin(true);
   open('<h1>Saints<em>versus</em><span>Demons</span></h1>', [
-    ['1 player', pickFighter],
-    ['2 players', () => { game.twoPlayers = true; fight(); }],
+    ['1 player', () => pickFighter()],
+    ['2 players', () => pickFighter(true)],
     ['Controls', controls],
   ]);
 }
 const controls = () => open('<h2>Controls</h2>', [['Back', title]], { extra: CONTROLS, back: title });
-function pickFighter() {
-  game.twoPlayers = false;
-  const pick = side => () => { game.human = side; pickLevel(); };
-  open('<h2>Choose your fighter</h2>', [['Tolliver, the saint', pick(0)], ['Skarn, the demon', pick(1)]], { back: title, start: game.human });
+/** A grid of fighters with the marked one shown behind it. */
+function roster(heading, ids, start, choose, back) {
+  open(`<h2>${heading}</h2>`, ids.map(id => [FIGHTERS[id].title, () => choose(id)]), {
+    columns: 4, style: 'roster', back, start: Math.max(0, ids.indexOf(start)), extra: '<p class="about"></p>',
+    onMark: i => {
+      const f = FIGHTERS[ids[i]];
+      menu.querySelector('.about').innerHTML = `<b>${f.specialName}</b>${f.about}`;
+      preview(ids[i]).catch(failed);
+    },
+  });
 }
+function pickFighter(two = false) {
+  game.twoPlayers = two;
+  const heading = two ? 'Player 1, choose your saint' : 'Choose your fighter', ids = two ? SAINTS : [...SAINTS, 'skarn'];
+  roster(heading, ids, !two && game.human ? 'skarn' : game.saint, id => {
+    game.human = id === 'skarn' ? 1 : 0;
+    if (id === 'skarn') return pickOpponent();
+    game.saint = id;
+    if (two) fight();
+    else pickLevel();
+  }, title);
+}
+const pickOpponent = () => roster('Choose your opponent', SAINTS, game.saint, id => { game.saint = id; pickLevel(); }, () => pickFighter());
 function pickLevel() {
   const ids = Object.keys(LEVELS);
-  open('<h2>Choose the difficulty</h2>', ids.map(id => [LEVELS[id].name, () => { game.level = id; fight(); }]), { back: pickFighter, start: ids.indexOf(game.level) });
+  open('<h2>Choose the difficulty</h2>', ids.map(id => [LEVELS[id].name, () => { game.level = id; fight(); }]), { back: () => pickFighter(), start: ids.indexOf(game.level) });
 }
-function fight() {
+async function fight() {
+  loadingScreen();
+  try {
+    await view.load([game.saint, 'skarn']);
+  } catch (e) {
+    return failed(e);
+  }
   close();
   begin(false);
+}
+function loadingScreen() {
+  current = { items: [] };
+  menu.className = 'open';
+  menu.innerHTML = '<h2>Loading</h2>';
+}
+function failed(e) {
+  current = { items: [] };
+  menu.className = 'open';
+  menu.innerHTML = '<h2>The game did not load</h2><p class="hint"></p>';
+  menu.querySelector('p').textContent = e.message;
+  console.error(e);
 }
 function pause() {
   game.paused = true;
@@ -110,7 +178,7 @@ function resume() {
   keys.clear();
   sound.quiet(false);
 }
-const over = () => open('', [['Rematch', fight], ['Main menu', title]], { low: true });
+const over = () => open('', [['Rematch', fight], ['Choose fighter', () => pickFighter(game.twoPlayers)], ['Main menu', title]], { low: true });
 
 // Keys
 
@@ -127,11 +195,13 @@ addEventListener('keydown', e => {
   if (view.boxes.visible && e.code === 'Digit9' && !e.repeat) return void (game.frozen = !game.frozen);
   if (view.boxes.visible && e.code === 'Digit8') return void (game.frozen = game.stepOnce = true);
   if (current) {
-    const move = { ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1 }[e.code];
-    if (move) {
-      mark((chosen + move + current.items.length) % current.items.length);
+    const n = current.items.length, move = { ArrowUp: -current.columns, KeyW: -current.columns, ArrowDown: current.columns, KeyS: current.columns, ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[e.code];
+    if (move && n) {
+      // Up and down keep the column and go around to the other end.
+      const next = chosen + move;
+      mark(Math.abs(move) > 1 ? (next >= 0 && next < n ? next : Math.min(n - 1, (chosen % move) + (move > 0 ? 0 : Math.floor((n - 1) / -move) * -move))) : (next + n) % n);
       sound.event({ type: 'menu' });
-    } else if (['Enter', 'Space', 'KeyF', 'KeyK'].includes(e.code) && !e.repeat) choose(chosen);
+    } else if (['Enter', 'Space', 'KeyF', 'KeyK'].includes(e.code) && !e.repeat && n) choose(chosen);
     else if (e.code === 'Escape' && current.back) current.back();
     else return;
     return e.preventDefault();
@@ -219,6 +289,7 @@ function tick() {
   // In a one-player match both sets of keys control the person's fighter.
   const person = game.twoPlayers ? held : [held[0] | held[1], held[0] | held[1]];
   const wasOver = m.phase === 'matchEnd';
+  if (game.preview) m.clock = 999;
   stepMatch(m, game.ais.map((ai, i) => (ai ? aiInput(ai, m, i) : person[i])));
   view.step(m);
   if (!game.demo) {
@@ -249,16 +320,14 @@ function frame(now) {
 
 new ResizeObserver(() => view.resize(screen.clientWidth, screen.clientHeight)).observe(screen);
 view.resize(screen.clientWidth, screen.clientHeight);
-menu.className = 'open';
-menu.innerHTML = '<h2>Loading</h2>';
+loadingScreen();
 try {
-  await view.load(['tolliver', 'skarn']);
+  // The title shows a saint chosen at random.
+  await view.load([SAINTS[Math.floor(Math.random() * SAINTS.length)], 'skarn']);
   title();
   last = performance.now();
   requestAnimationFrame(frame);
 } catch (e) {
-  menu.innerHTML = '<h2>The game did not load</h2><p class="hint"></p>';
-  menu.querySelector('p').textContent = e.message;
-  throw e;
+  failed(e);
 }
 window.game = Object.assign(game, { view, sound, tick, keys });
