@@ -18,7 +18,7 @@ it sculpts the fighters. Later builds only sculpt the fighters whose files chang
 
 ## Put it on a web host
 
-`npm run build` puts the whole game in `dist/` as static files (about 95 MB, nearly all of it the fighter models). Upload that
+`npm run build` puts the whole game in `dist/` as static files (about 23 MB). Upload that
 folder to any web host. The game also works in a subfolder of a site. It can't be opened as a file from the disk, because
 browsers don't load JavaScript modules that way.
 

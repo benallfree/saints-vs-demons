@@ -3,6 +3,8 @@
 // Every shape belongs to a bone and is written in that bone's own frame. Shapes are distances: negative inside, positive
 // outside. Blending them gives one continuous skin. The mesh is the zero surface, found with surface nets.
 
+import { gzipSync } from 'node:zlib';
+
 // Small vector helpers
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -318,15 +320,27 @@ export function join(meshes) {
   return out;
 }
 
-/** Packs meshes into one buffer: a JSON header, then the arrays. */
+/** Saves numbers as differences from the one before in the same column, byte by byte. restore() in unpack.js undoes it. */
+function differences(array, columns, bytes) {
+  const n = array.length / columns, out = new Uint8Array(array.length * bytes), spare = 32 - 8 * bytes;
+  for (let c = 0; c < columns; c++) {
+    for (let i = 0, last = 0; i < n; i++) {
+      const v = array[i * columns + c], d = ((v - last) << spare) >> spare, z = (d << 1) ^ (d >> 31);
+      for (let b = 0; b < bytes; b++) out[(c * bytes + b) * n + i] = z >>> (8 * b);
+      last = v;
+    }
+  }
+  return out;
+}
+
+/** Packs meshes into one compressed file: a JSON header, then the arrays. src/render/unpack.js reads it. */
 export function pack(parts, rest) {
   const bones = Object.keys(rest), chunks = [], header = { bones: bones.map(name => ({ name, ...rest[name] })), parts: [] };
   let offset = 0;
   const put = (array) => {
-    const at = offset;
-    chunks.push([at, array]);
-    offset += Math.ceil(array.byteLength / 4) * 4;
-    return at;
+    chunks.push(array);
+    offset += array.length;
+    return offset - array.length;
   };
   const byte = v => Math.round(clamp(v) * 255);
   for (const [name, m] of Object.entries(parts)) {
@@ -347,16 +361,20 @@ export function pack(parts, rest) {
         left -= q;
       });
     }
+    // Positions are kept in 65,535 steps over the longest side of the part, which is at most a few thousandths of a unit each.
+    const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < n * 3; i++) {
+      low[i % 3] = Math.min(low[i % 3], m.position[i]);
+      high[i % 3] = Math.max(high[i % 3], m.position[i]);
+    }
+    const step = Math.max(...high.map((h, k) => h - low[k])) / 65535 || 1;
+    const steps = Uint16Array.from(m.position, (v, i) => Math.round((v - low[i % 3]) / step));
     header.parts.push({
-      name, vertices: n, indices: m.index.length, position: put(new Float32Array(m.position)), normal: put(normal), tint: put(tint),
-      surface: put(surface), skinIndex: put(skinIndex), skinWeight: put(skinWeight), index: put(new Uint32Array(m.index)),
+      name, vertices: n, indices: m.index.length, low, step, position: put(differences(steps, 3, 2)), normal: put(differences(normal, 4, 1)),
+      tint: put(tint), surface: put(surface), skinIndex: put(skinIndex), skinWeight: put(skinWeight), index: put(differences(Uint32Array.from(m.index), 1, 4)),
     });
   }
-  let json = JSON.stringify(header);
-  json += ' '.repeat((4 - (Buffer.byteLength(json) % 4)) % 4);
-  const head = Buffer.from(json), out = Buffer.alloc(4 + head.length + offset);
-  out.writeUInt32LE(head.length, 0);
-  head.copy(out, 4);
-  for (const [at, a] of chunks) Buffer.from(a.buffer, a.byteOffset, a.byteLength).copy(out, 4 + head.length + at);
-  return out;
+  const head = Buffer.from(JSON.stringify(header)), size = Buffer.alloc(4);
+  size.writeUInt32LE(head.length);
+  return gzipSync(Buffer.concat([size, head, ...chunks]), { level: 9 });
 }

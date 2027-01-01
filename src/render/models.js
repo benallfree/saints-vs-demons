@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { glowSprite } from './stage.js';
 import { headSize, SIZE, solve, solveHands, WRIST } from './poses.js';
+import { unpack } from './unpack.js';
 
 const Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0);
 
@@ -9,21 +10,17 @@ const Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0);
 export async function loadModel(id) {
   const reply = await fetch(`models/${id}.bin`);
   if (!reply.ok) throw new Error(`models/${id}.bin is missing. Run npm run build.`);
-  const data = await reply.arrayBuffer();
-  const size = new DataView(data).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, size))), base = 4 + size;
-  const parts = head.parts.map(p => {
-    const g = new THREE.BufferGeometry(), n = p.vertices;
-    const set = (name, Type, at, width, normalized) => g.setAttribute(name, new THREE.BufferAttribute(new Type(data, base + at, n * width), width, normalized));
-    set('position', Float32Array, p.position, 3, false);
-    set('normal', Int8Array, p.normal, 4, true);
-    set('tint', Uint8Array, p.tint, 4, true);
-    set('surface', Uint8Array, p.surface, 4, true);
-    set('skinIndex', Uint8Array, p.skinIndex, 4, false);
-    set('skinWeight', Uint8Array, p.skinWeight, 4, true);
-    g.setIndex(new THREE.BufferAttribute(new Uint32Array(data, base + p.index, p.indices), 1));
+  // The files are compressed already, so they are small on any web host, whatever its settings.
+  const { bones, parts } = unpack(await new Response(reply.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  const meshes = parts.map(p => {
+    const g = new THREE.BufferGeometry();
+    for (const [name, columns, normalized] of [['position', 3, false], ['normal', 4, true], ['tint', 4, true], ['surface', 4, true], ['skinIndex', 4, false], ['skinWeight', 4, true]]) {
+      g.setAttribute(name, new THREE.BufferAttribute(p[name], columns, normalized));
+    }
+    g.setIndex(new THREE.BufferAttribute(p.index, 1));
     return { name: p.name, geometry: g };
   });
-  return id === 'wolf' ? new Wolf(id, head.bones, parts) : new Model(id, head.bones, parts);
+  return id === 'wolf' ? new Wolf(id, bones, meshes) : new Model(id, bones, meshes);
 }
 
 // Fine surface detail by kind of material, as a height over the skin. It sticks to the body because it uses the rest pose.
