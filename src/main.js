@@ -1,9 +1,10 @@
 // Ties the match, the picture, the sound, the keyboard and the menus together.
 import { aiInput, createAI, LEVELS } from './sim/ai.js';
 import { FIGHTERS, SAINTS } from './sim/fighters.js';
-import { createMatch, data, FIGHT_CALL, STEPS_PER_SECOND, stepMatch, WINS_NEEDED } from './sim/match.js';
-import { demoOver, demoPlayers, demoSaint, demoSeed, IDLE_STEPS } from './demo.js';
+import { createMatch, data, FIGHT_CALL, METER_MAX, STEPS_PER_SECOND, stepMatch, WINS_NEEDED } from './sim/match.js';
+import { demoMatch, demoOver, demoPlayers, demoSaint, demoSeed, IDLE_STEPS } from './demo.js';
 import { Keyboard } from './keys.js';
+import { TouchControls } from './touch.js';
 import { Sound } from './sound.js';
 import { View } from './render/view.js';
 import { SelectionPreviews } from './render/selection.js';
@@ -13,6 +14,7 @@ const $ = s => document.querySelector(s);
 const screen = $('#screen'), menu = $('#menu'), call = $('#call'), hud = $('#hud'), debug = $('#debug'), demoLine = $('#demo');
 const view = new View($('#view')), sound = new Sound(), keys = new Keyboard();
 const previews = new SelectionPreviews(view);
+const touch = new TouchControls($('#touch'), keys);
 
 const game = {
   match: null,
@@ -42,7 +44,7 @@ function begin(mode, round = null) {
   view.closeUp = null;
   game.match = mode === 'fight'
     ? createMatch({ saint: game.player, demon: game.opponent })
-    : createMatch({ saint: round?.saint ?? titleSaint() });
+    : mode === 'demo' ? demoMatch(round.saint) : createMatch({ saint: titleSaint() });
   const ai = () => createAI(mode === 'title' ? 'normal' : game.level, seed++);
   game.ais = round ? demoPlayers(round.seed) : [0, 1].map(i => (mode === 'title' || i === 1 ? ai() : null));
   view.start(game.match);
@@ -77,7 +79,7 @@ let current = null, chosen = 0;
 /** Steps without input on the title screen. */
 let idle = 0;
 
-function open(title, items, { low = false, extra = '', back = null, start = 0, columns = 1, onMark = null, style = '' } = {}) {
+function open(title, items, { low = false, extra = '', footer = '', wrap = '', back = null, start = 0, columns = 1, onMark = null, style = '', hover = true } = {}) {
   previews.close();
   current = { items, back, columns, onMark };
   idle = 0;
@@ -86,9 +88,10 @@ function open(title, items, { low = false, extra = '', back = null, start = 0, c
   screen.classList.remove('fighting');
   menu.className = `open ${low ? 'low' : ''} ${style}`;
   const buttons = items.map(i => `<button class="menu-choice" type="button">${i[0]}</button>`).join('');
-  menu.innerHTML = title + (columns > 1 ? `<div class="grid">${buttons}</div>` : buttons) + extra;
+  const body = columns > 1 ? `<div class="grid">${buttons}</div>` : buttons;
+  menu.innerHTML = title + (wrap ? `<div class="${wrap}">${body}${extra}</div>` : body + extra) + footer;
   menu.querySelectorAll('.menu-choice').forEach((b, i) => {
-    b.onmouseenter = () => i !== chosen && mark(i);
+    if (hover) b.onmouseenter = () => i !== chosen && mark(i);
     b.onfocus = () => i !== chosen && mark(i);
     b.onclick = () => choose(i);
   });
@@ -151,8 +154,9 @@ function pickFighter() {
   });
   open('<header class="roster-heading"><p class="eyebrow">Saints versus Demons / Single player</p><h2>Choose your fighter</h2><p>Eight fighters. One challenger. Your opponent is chosen at random.</p></header>', tiles, {
     columns: 4, style: 'roster', back: title, start: ROSTER.indexOf(game.player),
-    extra: `<aside class="fighter-detail" aria-live="polite"></aside>
-      <footer class="roster-footer"><p><span class="preview-status" role="status">Loading full-body previews…</span><br>← ↑ ↓ → or WASD to browse · Enter to continue · Esc to return</p><button data-action="back">Back</button><button data-action="continue">Continue →</button></footer>`,
+    extra: `<aside class="fighter-detail" aria-live="polite"></aside>`,
+    footer: `<footer class="roster-footer"><p><span class="preview-status" role="status">Loading full-body previews...</span><br>← ↑ ↓ → or WASD to browse · Click or Space to select · Enter to continue · Esc to return</p><button data-action="back">Back</button><button data-action="continue">Continue →</button></footer>`,
+    wrap: 'roster-body', hover: false,
     onMark: i => {
       const id = wanted = ROSTER[i], f = FIGHTERS[id], p = PROFILES[id];
       menu.querySelector('.fighter-detail').innerHTML = `<p class="eyebrow">Player 1 · ${p.origin}</p><h3>${f.title}</h3><span class="class-badge">${p.role}</span>
@@ -168,6 +172,8 @@ function pickFighter() {
   });
   menu.querySelector('[data-action=continue]').onclick = () => choose(chosen);
   menu.querySelector('[data-action=back]').onclick = title;
+  // Space selects the highlighted fighter; Enter or Continue moves on.
+  current.spaceSelects = true;
   previews.open(menu, ROSTER).catch(e => { if (previews.active) failed(e); });
 }
 function pickLevel() {
@@ -304,6 +310,9 @@ addEventListener('keydown', e => {
       const next = chosen + move;
       mark(Math.abs(move) > 1 ? (next >= 0 && next < n ? next : Math.min(n - 1, (chosen % move) + (move > 0 ? 0 : Math.floor((n - 1) / -move) * -move))) : (next + n) % n);
       sound.event({ type: 'menu' });
+    } else if (e.code === 'Space' && current.spaceSelects && !e.repeat && n) {
+      mark(chosen);
+      sound.event({ type: 'choose' });
     } else if (['Enter', 'Space', 'KeyF', 'KeyK'].includes(e.code) && !e.repeat && n) choose(chosen);
     else if (e.code === 'Escape' && current.back) current.back();
     else return;
@@ -328,7 +337,7 @@ addEventListener('blur', () => {
 
 const sides = ['.left', '.right'].map(s => {
   const el = hud.querySelector(s);
-  return { lost: el.querySelector('.lost'), health: el.querySelector('.health'), name: el.querySelector('b'), pips: el.querySelector('.pips'), combo: el.querySelector('.combo'), comboLeft: 0 };
+  return { lost: el.querySelector('.lost'), health: el.querySelector('.health'), meter: el.querySelector('.meter'), meterFill: el.querySelector('.meter i'), name: el.querySelector('.tag b'), pips: el.querySelector('.pips'), combo: el.querySelector('.combo'), comboLeft: 0 };
 });
 let shownCall = '';
 
@@ -365,6 +374,8 @@ function drawHud(m) {
     const s = sides[i], share = f.hp / data(f).health, label = data(f).name + (game.ais[i] ? ' (computer)' : '');
     s.health.style.transform = s.lost.style.transform = `scaleX(${share})`;
     s.health.classList.toggle('low', share < 0.25);
+    s.meterFill.style.transform = `scaleX(${Math.min(1, f.meter / METER_MAX)})`;
+    s.meter.classList.toggle('full', f.meter >= METER_MAX);
     if (s.name.textContent !== label) s.name.textContent = label;
     const pips = Array.from({ length: WINS_NEEDED }, (_, k) => `<u class="${k < f.wins ? 'won' : ''}"></u>`).join('');
     if (s.shownPips !== pips) s.pips.innerHTML = s.shownPips = pips;
@@ -429,8 +440,11 @@ function frame(now) {
   else if (!game.preview) view.render(game.match);
   sound.follow(game.match, game.mode === 'title');
   drawHud(game.match);
+  touch.show(game.mode === 'fight' && !current && !game.paused);
   if (!debug.hidden) drawDebug(game.match);
 }
+
+$('#pause').onclick = () => { if (game.mode === 'fight' && !current) pause(); };
 
 new ResizeObserver(() => {
   view.resize(screen.clientWidth, screen.clientHeight);
@@ -450,7 +464,7 @@ try {
 window.game = Object.assign(game, { view, sound, tick, keys, previews });
 // Read-only inspection plus real menu/input actions for browser and GPU regression checks.
 window.__GAME__ = {
-  getState: () => ({ mode: game.mode, phase: game.match.phase, paused: game.paused, selection: previews.active, player: { x: game.match.fighters[0].x, y: game.match.fighters[0].y }, fighters: game.match.fighters.map(f => ({ id: f.id, hp: f.hp, wins: f.wins })), stage: view.stage.id }),
+  getState: () => ({ mode: game.mode, phase: game.match.phase, paused: game.paused, selection: previews.active, player: { x: game.match.fighters[0].x, y: game.match.fighters[0].y }, fighters: game.match.fighters.map(f => ({ id: f.id, hp: f.hp, wins: f.wins, meter: f.meter, move: f.move, state: f.state })), stage: view.stage.id }),
   applyInput: code => keys.down(code), releaseInput: code => keys.up(code),
   frameStats: () => ({ ...view.renderer.info.render, memory: { ...view.renderer.info.memory } }),
 };

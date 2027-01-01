@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { aiInput, createAI } from '../src/sim/ai.js';
 import { DOWN, RIGHT, SP } from '../src/sim/input.js';
-import { createMatch, hurtBoxes, stepMatch } from '../src/sim/match.js';
+import { createMatch, hurtBoxes, METER_MAX, stepMatch } from '../src/sim/match.js';
 import { FIGHTERS, SAINTS } from '../src/sim/fighters.js';
 import { of, run } from './helpers.js';
 
@@ -11,6 +11,7 @@ function fight(saint, distance, center = 320) {
   while (m.phase !== 'fight') stepMatch(m, [0, 0]);
   m.fighters[0].x = center - distance / 2;
   m.fighters[1].x = center + distance / 2;
+  m.fighters[0].meter = METER_MAX;
   return m;
 }
 const special = (m, steps = 70, held = 0) => [...run(m, 1, SP, held), ...run(m, steps, 0, held)];

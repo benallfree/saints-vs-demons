@@ -5,7 +5,7 @@
 import { Follower, isHidden, yawAt } from '../render/turning.js';
 import { FIGHTERS, SAINTS } from '../sim/fighters.js';
 import { DOWN, HK, HP, LEFT, LK, LP, RIGHT, SP, UP } from '../sim/input.js';
-import { createMatch, currentMove, data, STAGE_W, stepMatch } from '../sim/match.js';
+import { createMatch, currentMove, data, METER_MAX, STAGE_W, stepMatch } from '../sim/match.js';
 
 export const CHARACTERS = [...SAINTS, 'skarn', 'wolf'];
 export const titleOf = id => FIGHTERS[id]?.title ?? "Francis's wolf";
@@ -77,7 +77,7 @@ export function record(id, move) {
   }
   const side = id === 'skarn' ? 1 : 0, m = createMatch({ saint: side ? 'tolliver' : id }), gap = spec.foe ? 42 : 225;
   m.phase = 'fight';
-  m.fighters.forEach((f, i) => { f.x = STAGE_W / 2 + (i ? gap : -gap) / 2; });
+  m.fighters.forEach((f, i) => { f.x = STAGE_W / 2 + (i ? gap : -gap) / 2; f.meter = METER_MAX; });
   if (spec.ko) m.fighters[side].hp = 1;
   if (spec.wins) Object.assign(m, { phase: 'roundEnd', phaseT: 74 - LEAD, roundWinner: side, endedBy: 'ko' });
 

@@ -10,6 +10,10 @@ export const WINS_NEEDED = 2;
 export const INTRO_STEPS = 110;
 export const FIGHT_CALL = 70;
 export const ROUND_END_STEPS = 190;
+/** The special meter fills from landed light and heavy hits; a full meter pays for one special move. */
+export const METER_MAX = 100;
+export const METER_LIGHT = 5;
+export const METER_HEAVY = 10;
 
 const WALL = 20;
 const MAX_APART = VIEW_W - 2 * WALL;
@@ -35,7 +39,7 @@ function newFighter(id, side) {
     id, x: STAGE_W / 2 + (side ? 62 : -62), y: 0, vx: 0, vy: 0, facing: side ? -1 : 1,
     state: 'idle', t: 0, move: null, crouching: false, touched: false, fired: false, airUsed: false, jumpDir: 0, lag: 0,
     hp: FIGHTERS[id].health, stun: 0, slide: 0, ko: false, combo: 0, comboDamage: 0,
-    held: 0, history: [], buffered: null, bufferAge: 0, wins: 0,
+    held: 0, history: [], buffered: null, bufferAge: 0, wins: 0, meter: 0,
   };
 }
 
@@ -55,7 +59,7 @@ function startRound(m) {
   m.stop = 0;
   m.shots = [];
   m.roundWinner = m.endedBy = null;
-  m.fighters = m.fighters.map((f, i) => ({ ...newFighter(f.id, i), wins: f.wins }));
+  m.fighters = m.fighters.map((f, i) => ({ ...newFighter(f.id, i), wins: f.wins, meter: f.meter }));
 }
 
 /** Left edge of the visible part of the stage. */
@@ -102,7 +106,10 @@ function startMove(m, f, name) {
   f.touched = f.fired = false;
   f.buffered = null;
   if (!f.y) f.vx = 0;
-  if (name === 'special') f.crouching = false;
+  if (name === 'special') {
+    f.crouching = false;
+    f.meter = 0;
+  }
   m.events.push({ type: 'swing', x: f.x, y: f.y + 60, heavy: !!data(f).moves[name].heavy, special: name === 'special', id: f.id, move: name });
 }
 
@@ -131,7 +138,7 @@ function readInput(f, raw) {
   }
 }
 
-const canSpecial = (m, i) => !data(m.fighters[i]).moves.special.shot || !m.shots.some(s => s.owner === i);
+const canSpecial = (m, i) => m.fighters[i].meter >= METER_MAX && (!data(m.fighters[i]).moves.special.shot || !m.shots.some(s => s.owner === i));
 
 /** The move a buffered button gives on the ground right now, or null. */
 function groundMove(m, i) {
@@ -311,6 +318,8 @@ function applyHit(m, i, spec, at, blocked, fromShot, move) {
     f.comboDamage = f.combo === 1 ? damage : f.comboDamage + damage;
     f.hp = Math.max(0, f.hp - damage);
     if (spec.heal && !attacker.ko) attacker.hp = Math.min(data(attacker).health, attacker.hp + spec.heal);
+    // Only a landed normal hit feeds the meter, so a special move never pays for itself.
+    if (move !== 'special') attacker.meter = Math.min(METER_MAX, attacker.meter + (spec.heavy ? METER_HEAVY : METER_LIGHT));
     m.events.push({ ...event, type: 'hit', damage });
   }
 

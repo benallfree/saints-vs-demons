@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demoOver, demoPlayers, demoSaint, demoSeed, LONGEST, rehearse, SHORTEST } from '../src/demo.js';
+import { demoMatch, demoOver, demoPlayers, demoSaint, demoSeed, LONGEST, rehearse, SHORTEST } from '../src/demo.js';
 import { aiInput } from '../src/sim/ai.js';
 import { SAINTS } from '../src/sim/fighters.js';
 import { createMatch, ROUND_END_STEPS, stepMatch } from '../src/sim/match.js';
@@ -22,7 +22,7 @@ test('every saint lands the special move in a demo round that ends in a knockout
 });
 
 test('a demo round plays as rehearsed and is over after its result, before another round starts', () => {
-  const seed = demoSeed('pio', 42), m = createMatch({ saint: 'pio' }), ais = demoPlayers(seed);
+  const seed = demoSeed('pio', 42), m = demoMatch('pio'), ais = demoPlayers(seed);
   let fighting = 0, hits = 0;
   while (!demoOver(m)) {
     stepMatch(m, ais.map((ai, i) => aiInput(ai, m, i)));

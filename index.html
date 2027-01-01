@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Saints versus Demons</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
@@ -13,11 +13,23 @@
 <main id="screen">
   <canvas id="view"></canvas>
   <div id="hud" hidden>
-    <div class="side left"><div class="bar"><i class="lost"></i><i class="health"></i></div><div class="tag"><b></b><span class="pips"></span></div><div class="combo"></div></div>
+    <div class="side left"><div class="bar"><i class="lost"></i><i class="health"></i></div><div class="meter"><i></i><b>Special</b></div><div class="tag"><b></b><span class="pips"></span></div><div class="combo"></div></div>
     <div id="clock">60</div>
-    <div class="side right"><div class="bar"><i class="lost"></i><i class="health"></i></div><div class="tag"><b></b><span class="pips"></span></div><div class="combo"></div></div>
+    <div class="side right"><div class="bar"><i class="lost"></i><i class="health"></i></div><div class="meter"><i></i><b>Special</b></div><div class="tag"><b></b><span class="pips"></span></div><div class="combo"></div></div>
   </div>
   <div id="call"></div>
+  <div id="touch" hidden>
+    <div class="stick-zone"></div>
+    <div class="stick"><i></i></div>
+    <div class="pad">
+      <button type="button" data-bit="lp" aria-label="Light punch">LP</button>
+      <button type="button" data-bit="hp" aria-label="Heavy punch">HP</button>
+      <button type="button" data-bit="lk" aria-label="Light kick">LK</button>
+      <button type="button" data-bit="hk" aria-label="Heavy kick">HK</button>
+      <button type="button" data-bit="sp" aria-label="Special move">SP</button>
+    </div>
+    <button type="button" id="pause" aria-label="Pause">II</button>
+  </div>
   <div id="menu"></div>
   <div id="demo" hidden>Demo. Press any key to return to the title.</div>
   <div id="debug" hidden></div>

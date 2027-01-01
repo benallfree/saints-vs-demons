@@ -1,7 +1,7 @@
 // The demo: the computer plays one round with each saint in turn. main.js shows it; this file chooses the rounds.
 import { aiInput, createAI } from './sim/ai.js';
 import { SAINTS } from './sim/fighters.js';
-import { createMatch, ROUND_END_STEPS, stepMatch, STEPS_PER_SECOND } from './sim/match.js';
+import { createMatch, METER_MAX, ROUND_END_STEPS, stepMatch, STEPS_PER_SECOND } from './sim/match.js';
 
 /** The demo starts by itself after this long without input on the title screen. */
 export const IDLE_STEPS = 30 * STEPS_PER_SECOND;
@@ -18,9 +18,16 @@ export const demoPlayers = seed => [createAI('normal', seed), createAI('normal',
 /** Whether the round and its result have been shown. This comes just before the match would start another round. */
 export const demoOver = m => m.phase === 'roundEnd' && m.phaseT >= ROUND_END_STEPS - 1;
 
+/** A demo round starts with both meters full, so that the saint shows its special move. */
+export const demoMatch = saint => {
+  const m = createMatch({ saint });
+  for (const f of m.fighters) f.meter = METER_MAX;
+  return m;
+};
+
 /** Plays a demo round without drawing it. */
 export function rehearse(saint, seed) {
-  const m = createMatch({ saint }), ais = demoPlayers(seed);
+  const m = demoMatch(saint), ais = demoPlayers(seed);
   const shots = () => m.shots.filter(s => s.owner === 0).length;
   let steps = 0, specialHits = 0;
   while (m.phase !== 'roundEnd') {

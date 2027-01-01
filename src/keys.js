@@ -10,6 +10,7 @@ export class Keyboard {
   constructor() {
     this.held = [0, 0];
     this.tapped = [0, 0];
+    this.touch = 0;
   }
 
   down(code) {
@@ -27,9 +28,19 @@ export class Keyboard {
     KEYS.forEach((map, i) => { if (code in map) this.held[i] &= ~map[code]; });
   }
 
+  /** A button held by the on-screen controls. */
+  press(bits) {
+    this.touch |= bits;
+    this.tapped[0] |= bits;
+  }
+
+  release(bits) {
+    this.touch &= ~bits;
+  }
+
   /** The masks for one step. */
   take() {
-    const out = this.held.map((h, i) => h | this.tapped[i]);
+    const out = this.held.map((h, i) => h | this.tapped[i] | (i ? 0 : this.touch));
     this.tapped = [0, 0];
     return out;
   }
@@ -37,5 +48,6 @@ export class Keyboard {
   clear() {
     this.held = [0, 0];
     this.tapped = [0, 0];
+    this.touch = 0;
   }
 }
