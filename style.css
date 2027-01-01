@@ -45,6 +45,10 @@ h2 { font-size: calc(3.6 * var(--u)); color: #ffd34d; }
 #menu button { font: inherit; font-size: calc(2.1 * var(--u)); text-transform: inherit; color: #fff; text-shadow: inherit; background: none; border: 0; padding: .2em 1em; cursor: pointer; }
 #menu button:focus { outline: none; }
 #menu button.on { color: #1a1020; background: #ffd34d; text-shadow: none; }
+.characters { position: absolute; right: calc(2.4 * var(--u)); bottom: calc(2.4 * var(--u)); width: calc(4 * var(--u)); padding: calc(.7 * var(--u)); background: #120d22cc; border: calc(.15 * var(--u)) solid #6a5a8a; }
+.characters svg { display: block; fill: #fff; }
+.characters:hover { background: #ffd34d; border-color: #fff3c0; }
+.characters:hover svg { fill: #1a1020; }
 table { border-collapse: collapse; font-size: calc(1.45 * var(--u)); margin-top: calc(.6 * var(--u)); }
 td, th { padding: .22em 1.3em; text-align: left; }
 th { color: #ffd34d; }

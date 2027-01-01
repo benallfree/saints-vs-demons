@@ -119,6 +119,11 @@ function close() {
   screen.classList.add('fighting');
 }
 
+/** Opens the character browser with the fighter that is shown now. */
+const browseCharacters = () => location.assign('?characters=' + (wanted ?? game.match.fighters[0].id));
+const CHARACTERS_LINK = `<a class="characters" href="?characters" tabindex="-1" title="Look at the characters (C)" aria-label="Look at the characters">
+<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6.5" r="4"/><path d="M4 22v-3a7 7 0 0 1 7-7h2a7 7 0 0 1 7 7v3z"/></svg></a>`;
+
 function title() {
   if (game.mode !== 'title' || !game.match || game.preview) begin('title');
   open('<h1>Saints<em>versus</em><span>Demons</span></h1>', [
@@ -126,7 +131,12 @@ function title() {
     ['2 players', () => pickFighter(true)],
     ['Demo', startDemo],
     ['Controls', controls],
-  ]);
+  ], { extra: CHARACTERS_LINK });
+  menu.querySelector('.characters').onclick = e => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    browseCharacters();
+  };
   current.startsDemo = true;
 }
 const controls = () => open('<h2>Controls</h2>', [['Back', title]], { extra: CONTROLS, back: title });
@@ -271,7 +281,7 @@ addEventListener('keydown', e => {
   if (view.boxes.visible && e.code === 'Digit9' && !e.repeat) return void (game.frozen = !game.frozen);
   if (view.boxes.visible && e.code === 'Digit8') return void (game.frozen = game.stepOnce = true);
   // The title screen and the choice of fighter open the character browser with the fighter they show.
-  if (e.code === 'KeyC' && !e.repeat && (current?.startsDemo || wanted)) return location.assign('?characters=' + (wanted ?? game.match.fighters[0].id));
+  if (e.code === 'KeyC' && !e.repeat && (current?.startsDemo || wanted)) return browseCharacters();
   if (current) {
     const n = current.items.length, move = { ArrowUp: -current.columns, KeyW: -current.columns, ArrowDown: current.columns, KeyS: current.columns, ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[e.code];
     if (move && n) {

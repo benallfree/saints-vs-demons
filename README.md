@@ -67,11 +67,12 @@ report many keys held at once, which can drop presses when two people play.
 ## Character browser
 
 The character browser shows one character at a time, without a stage, so that the model can be checked from every side. It has
-the eight fighters and Francis's wolf. Open it in either of these ways:
+the eight fighters and Francis's wolf. Open it in any of these ways:
 
 - Add `?characters=` and a name to the address, such as http://localhost:5180/?characters=joan. The names are `tolliver`,
   `teresa`, `joan`, `michael`, `pio`, `patrick`, `francis`, `skarn` and `wolf`.
-- Press C on the title screen or while choosing a fighter. The game's menus don't mention this key.
+- Click the figure in the bottom right corner of the title screen.
+- Press C on the title screen or while choosing a fighter.
 
 | Action | Mouse or trackpad | Keys |
 |---|---|---|
