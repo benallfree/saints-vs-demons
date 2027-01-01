@@ -28,9 +28,9 @@ export class Ground {
   dust(x, { count = 6, wide = 10, push = 0, strong = 1, y = 2, size = 1 } = {}) {
     const { dust, haze } = this.kind;
     for (let i = 0; i < count; i++) {
-      const side = count > 1 ? (i / (count - 1)) * 2 - 1 : 0, front = i % 3 > 0;
+      const tone = any(0.92, 1.04), side = count > 1 ? (i / (count - 1)) * 2 - 1 : 0, front = i % 3 > 0;
       this.particles.add(PUFF, [x + side * wide + any(-3, 3), y + any(1, 5), front ? any(16, 26) : any(-26, -15)], [side * strong * any(0.5, 1.3) + push * any(0.5, 1), any(0.15, 0.5) * strong, 0], {
-        life: any(26, 48), size: any(9, 15) * size, grow: 2.3, color: dust.map(c => c * any(0.9, 1.05)), alpha: haze * any(0.9, 1.5), drag: 0.93, fall: -0.004, spin: any(-0.012, 0.012), rise: 0.12,
+        life: any(26, 48), size: any(13, 21) * size, grow: 2.3, color: dust.map(c => c * tone), alpha: haze * any(1.1, 1.7), drag: 0.93, fall: -0.004, spin: any(-0.012, 0.012), rise: 0.12,
       });
     }
   }

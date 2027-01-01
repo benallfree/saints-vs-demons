@@ -10,7 +10,7 @@ const COOLING = 110, FLOOR_LIFE = 62;
 export class Rush {
   constructor(scene, renderer, particles) {
     this.particles = particles;
-    this.fluid = new Fluid(renderer, FIRE_SETTINGS, FIRE, [{ z: -11, order: 3, share: 0.95, seed: 3, veil: 0 }, { z: 15, order: 6, share: 0.6, seed: 41, veil: 0.85 }]);
+    this.fluid = new Fluid(renderer, FIRE_SETTINGS, FIRE, [{ z: -11, order: 5, share: 0.95, seed: 3, veil: 0 }, { z: 15, order: 6, share: 0.6, seed: 41, veil: 0.85 }]);
     scene.add(this.fluid.group);
     this.floor = [];
     /** How strongly he burns, from 0 to 1. His glowing cracks and the light follow it. */
@@ -77,7 +77,7 @@ export class Rush {
     fluid.step(dt, COOLING);
 
     // The light flickers, and stays a moment with the flames he leaves behind.
-    const burning = Math.max(heat, this.floor.length / 14);
+    const burning = Math.max(heat, Math.min(0.5, this.floor.reduce((sum, s) => sum + s.left / FLOOR_LIFE, 0) / 16));
     this.glow += (burning - this.glow) * 0.2;
     const t = fluid.time, flicker = 0.82 + 0.18 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1) + 0.12 * Math.sin(t * 1.7 + 2);
     if (heat > 0.2 || !this.floor.length) this.mid = f.x - f.facing * 22;

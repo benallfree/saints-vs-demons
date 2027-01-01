@@ -2,7 +2,10 @@
 import * as THREE from 'three';
 import { GRAIN, NOISE } from './fluid.js';
 
-const LENGTH = 18;
+/** Steps that the light lasts, and pieces of ribbon for each. */
+const LASTS = 12, PIECES = 4, LENGTH = LASTS * PIECES + 1;
+/** A smooth curve through b and c, with its neighbors a and d. */
+const curve = (a, b, c, d, t) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
 
 export class Trail {
   constructor(scene, color) {
@@ -20,7 +23,7 @@ export class Trail {
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: `varying vec2 vUv; uniform float fade; uniform vec3 color; ${NOISE}
         void main() { float old = vUv.x, y = vUv.y, silk = .45 + .9 * noise(vec3(y * 16., old * 1.5, 3.)) * noise(vec3(y * 43., old * 2.5, 9.)) * 1.6;
-          float edge = smoothstep(.78, .97, y) * smoothstep(1., .985, y), k = (silk * smoothstep(0., .9, y) * smoothstep(1., .86, y) * .5 + edge * .6 * (1. - old)) * pow(1. - old, 1.5) * fade; vec3 c = color * k * 1.1;
+          float edge = smoothstep(.78, .97, y) * smoothstep(1., .985, y), k = (silk * smoothstep(0., .9, y) * smoothstep(1., .8, y) * .36 + edge * .5 * (1. - old)) * pow(1. - old, 1.5) * fade; vec3 c = color * k * 1.1;
           #ifdef TONE_MAPPING
             c = toneMapping(c);
           #endif
@@ -37,15 +40,15 @@ export class Trail {
     if (blade && !this.fade.value) this.points = [];
     if (blade) this.points.unshift(blade);
     else if (this.points.length) this.points.pop();
-    this.points.length = Math.min(this.points.length, LENGTH);
+    this.points.length = Math.min(this.points.length, LASTS + 1);
     this.fade.value = blade ? 1 : Math.max(0, this.fade.value - 0.07);
     this.mesh.visible = this.fade.value > 0 && this.points.length > 1;
     if (!this.mesh.visible) return;
-    const at = this.geometry.attributes.position;
+    // The points are spread over the whole ribbon, so that its old end always fades out.
+    const at = this.geometry.attributes.position, last = this.points.length - 1, point = i => this.points[Math.max(0, Math.min(last, i))];
     for (let i = 0; i < LENGTH; i++) {
-      const [a, b] = this.points[Math.min(i, this.points.length - 1)];
-      at.setXYZ(i * 2, ...a);
-      at.setXYZ(i * 2 + 1, ...b);
+      const s = (i / (LENGTH - 1)) * last, n = Math.min(last - 1, Math.floor(s)), near = [-1, 0, 1, 2].map(k => point(n + k));
+      for (const end of [0, 1]) at.setXYZ(i * 2 + end, ...[0, 1, 2].map(v => curve(...near.map(p => p[end][v]), s - n)));
     }
     at.needsUpdate = true;
   }

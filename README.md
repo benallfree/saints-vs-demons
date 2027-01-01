@@ -120,6 +120,8 @@ page. During a match, a demo or a menu, the page waits until the title screen is
 - `src/render/` draws the match with three.js. `poses.js` holds the fighters' poses, and `stages/` the stages. `turning.js` turns
   a fighter around in ten steps when it changes sides. Poses are written for a fighter who faces right. A fighter who faces left
   is the same body turned around, so a sword stays in the right hand. `facingLeft()` in `poses.js` turns its chest toward the camera.
+  `effects.js` draws the fire, sparks, dust, mist and shots, with its parts in `effects/`. The fire and the mist are gas that
+  the graphics card simulates (`effects/fluid.js`).
 - `src/characters/` is the character browser. `moves.js` records the moves, `camera.js` has the views and the page address, and
   `browser.js` draws the page. `src/start.js` starts either this or the game.
 - `src/sound.js` starts the music and the sound effects. It makes simple effects itself when the recordings don't load.

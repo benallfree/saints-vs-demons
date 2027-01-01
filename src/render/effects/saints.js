@@ -6,7 +6,7 @@ import { BEAM, EMBER, FEATHER, GLINT } from './particles.js';
 import { Trail } from './trail.js';
 
 /** The mist of each saint: its color, how much it shines, and how much it hides. Joan and Francis have none. */
-const LIGHTS = { tolliver: [[1, 0.56, 0.14], 0.8, 0.12], teresa: [[0.5, 0.68, 1], 0.5, 0.4], michael: [[1, 0.7, 0.26], 0.3, 0.5], pio: [[1, 0.8, 0.52], 0.22, 0.62], patrick: [[0.2, 0.62, 0.2], 0.45, 0.35] };
+const LIGHTS = { tolliver: [[1, 0.56, 0.14], 0.8, 0.12], teresa: [[0.5, 0.68, 1], 0.5, 0.4], michael: [[1, 0.7, 0.26], 0.3, 0.5], pio: [[1, 0.8, 0.52], 0.15, 0.42], patrick: [[0.2, 0.62, 0.2], 0.45, 0.35] };
 const LASTING = 90;
 const any = (from, to) => from + Math.random() * (to - from);
 
@@ -14,7 +14,7 @@ export class Saints {
   constructor(scene, renderer, particles, ground) {
     Object.assign(this, { particles, ground });
     const tint = { x: 1, y: 1, z: 1 };
-    this.layers = [{ z: -12, order: 3, share: 1, seed: 11, veil: 0.3, gleam: 1, tint }, { z: 17, order: 6, share: 0.55, seed: 53, veil: 0.3, gleam: 1, tint }];
+    this.layers = [{ z: -12, order: 5, share: 1, seed: 11, veil: 0.3, gleam: 1, tint }, { z: 17, order: 6, share: 0.55, seed: 53, veil: 0.3, gleam: 1, tint }];
     this.mist = new Fluid(renderer, MIST_SETTINGS, MIST, this.layers);
     this.trail = new Trail(scene, [1, 0.62, 0.2]);
     this.tint = tint;
@@ -126,7 +126,7 @@ export class Saints {
     const [gone] = mv.hidden, going = f.t >= gone - 4 && f.t < gone + 2, coming = f.t >= mv.teleport && f.t < mv.hidden[1] + 2;
     if (!going && !coming) return;
     const x = f.x;
-    this.body(f, pose, going ? 1.05 : 0.9, 1, [0, going ? 0.9 : 0.2]);
+    this.body(f, pose, going ? 0.62 : 0.55, 1.1, [0, going ? 0.9 : 0.2]);
     lamp(x, 55, 36, 0xffdca0, 230);
     for (let i = 0; i < 4; i++) this.mote(x + any(-16, 16), any(4, 88), [1.2, 0.85, 0.45]);
   }

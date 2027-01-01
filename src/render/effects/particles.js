@@ -27,7 +27,7 @@ const fragment = `
     return linearToOutputTexel(vec4(c, 1.)).rgb; }
   void main() { float kind = vKind.x, seed = vKind.y, age = vKind.z, a = 0., r = length(vUv - .5) * 2.; vec3 light = vec3(0), body = vec3(0); vec2 q = vUv - .5;
     if (kind == 0.) { vec2 cell = vec2(floor(fract(seed * 13.) * 2.), floor(fract(seed * 29.) * 2.)); vec4 t = texture2D(puff, (cell + clamp(vUv, .01, .99)) * .5); float turn = vKind.w, lit = (.5 * (t.r * cos(turn) + t.g * sin(turn)) + .8 * t.g + .3 * t.b);
-      float worn = noise(vec3(vUv * 5., seed * 40. + age)) * .6 + noise(vec3(vUv * 11., seed * 70. + age)) * .4; a = smoothstep(age * .55, age * .55 + .5, t.a * (.55 + .7 * worn)) * vTint.a * smoothstep(0., 9., vHigh);
+      float worn = noise(vec3(vUv * 5., seed * 40. + age)) * .6 + noise(vec3(vUv * 11., seed * 70. + age)) * .4; a = smoothstep(age * .4, age * .4 + .8, t.a * (.5 + .8 * worn)) * smoothstep(1., .3, r) * vTint.a * smoothstep(0., 9., vHigh);
       body = vTint.rgb * mix(.66, 1.12, smoothstep(.05, .9, lit)); gl_FragColor = vec4(body * a, a); return; }
     if (kind == 1.) { float x = vUv.x, y = abs(q.y) * 2.; float head = pow(x, 1.6) * smoothstep(1., .93, x); light = vTint.rgb * (exp(-y * y * 26.) * 5. + exp(-y * y * 4.) * .35 * (1. - y)) * head * vTint.a; }
     else if (kind == 2.) { float flick = .65 + .35 * sin(age * 90. * (.6 + seed) + seed * 50.); light = vTint.rgb * (exp(-r * r * 60.) * 9. + exp(-r * r * 7.) * .22 * (1. - r)) * vTint.a * flick * step(r, 1.); }

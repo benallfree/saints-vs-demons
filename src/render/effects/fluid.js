@@ -220,8 +220,8 @@ export const FIRE = `
   vec2 g = texture2D(gas, vUv + wob / size).xy; float ragged = noise(vec3(p * vec2(.3, .2) + seed * 3., time * .06) - vec3(0., time * .2, 0.));
   float t = max(0., g.x * (.42 + .95 * ragged) - .07 - veil * noise(vec3(p * .05 + seed, time * .04))); float body_ = smoothstep(.0, .2, t) * share;
   light = mix(vec3(.24, .008, .0), vec3(.72, .085, .004), smoothstep(.03, .26, t)); light = mix(light, vec3(1.35, .33, .025), smoothstep(.24, .55, t)); light = mix(light, vec3(2.3, .95, .16), smoothstep(.52, .88, t)); light = mix(light, vec3(3.4, 2., .7), smoothstep(.88, 1.3, t)); light *= body_;
-  float s = 1. - exp(-g.y * (.6 + .8 * noise(vec3(p * .09 + seed, time * .02))) * 1.5 * share); body = mix(vec3(.02, .017, .015), vec3(.075, .065, .058), noise(vec3(p * .06, time * .01))) + vec3(.5, .1, .01) * smoothstep(0., .25, g.x) * .5; a = clamp(s * .62 * (1. - body_ * .5) + body_ * .5, 0., 1.);`;
-export const FIRE_SETTINGS = { lift: 0.2, churn: 0.62, drag: 0.985, curls: 0.35, burst: 0.1, cool: 0.075, fade: 0.982, soot: 0.8 };
+  vec2 far = 3.2 / size; float soot = g.y * .28 + .18 * (texture2D(gas, vUv + far).y + texture2D(gas, vUv - far).y + texture2D(gas, vUv + far * vec2(1, -1)).y + texture2D(gas, vUv - far * vec2(1, -1)).y); float s = 1. - exp(-soot * (.6 + .8 * noise(vec3(p * .09 + seed, time * .02))) * 1.5 * share); body = mix(vec3(.07, .034, .018), vec3(.2, .115, .068), noise(vec3(p * .06, time * .01))) + vec3(.5, .1, .01) * smoothstep(0., .25, g.x) * .5; a = clamp(s * .4 * (1. - body_ * .5) + body_ * .5, 0., 1.);`;
+export const FIRE_SETTINGS = { lift: 0.2, churn: 0.62, drag: 0.985, curls: 0.35, burst: 0.1, cool: 0.075, fade: 0.976, soot: 0.8 };
 
 /** Mist in the color tint. gleam is how much it shines, and veil how much it hides what is behind it. */
 export const MIST = `
