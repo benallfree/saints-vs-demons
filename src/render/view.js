@@ -1,6 +1,6 @@
 // Draws a match. step() follows each simulation step, render() draws a picture.
 import * as THREE from 'three';
-import { hitBox, hurtBoxes, shotBox, STAGE_W } from '../sim/match.js';
+import { currentMove, hitBox, hurtBoxes, shotBox, STAGE_W } from '../sim/match.js';
 import { Effects } from './effects.js';
 import { loadModel } from './models.js';
 import { Stage } from './stage.js';
@@ -77,11 +77,25 @@ export class View {
     });
     this.round = m.round;
     this.orbit = 0;
-    this.effects.embers = this.stage.embers;
-    this.effects.clear();
+    this.effects.start(m, this.stage);
     const friend = m.fighters.findIndex(f => f.id === 'francis');
     this.wolf = friend < 0 ? null : { owner: friend, x: m.fighters[friend].x - m.fighters[friend].facing * 50, z: -30, turn: m.fighters[friend].facing < 0 ? 1 : 0, speed: 0 };
     if (this.wolf) this.scene.add(this.models.wolf.group);
+    this.warm(m);
+  }
+
+  /**
+   * The first picture on a stage builds its shaders, which takes a while. This draws one behind the loading screen, with the
+   * effects, so that the first special move doesn't stutter. Only one pixel of it reaches the page.
+   */
+  warm(m) {
+    const key = [this.stage.id, ...m.fighters.map(f => f.id)].join();
+    if (key === this.warmed) return;
+    this.warmed = key;
+    this.renderer.setScissor(0, 0, 1, 1);
+    this.renderer.setScissorTest(true);
+    this.effects.warm(() => this.render(m));
+    this.renderer.setScissorTest(false);
   }
 
   /** The wolf waits behind Francis, runs when he is sent, and comes back. */
@@ -104,7 +118,7 @@ export class View {
     this.time++;
     if (m.round !== this.round) this.start(m);
     for (const e of m.events) {
-      this.effects.event(e);
+      this.effects.event(e, m);
       if (e.type === 'hit') {
         this.fighters[e.target].flash = 1;
         this.shake = Math.max(this.shake, e.heavy ? 5 : 2);
@@ -118,7 +132,7 @@ export class View {
     }
     for (const v of this.fighters) v.flash = Math.max(0, v.flash - 0.22);
     if (this.wolf && !m.stop) this.moveWolf(m);
-    this.effects.step(m, this.fighters.map(v => v.pose));
+    this.effects.step(m, this.fighters.map(v => v.body.pose));
     this.follow(m);
   }
 
@@ -187,8 +201,11 @@ export class View {
     this.fighters.forEach((v, i) => {
       const f = m.fighters[i];
       const struck = m.stop > 0 && f.state !== 'attack' && v.flash > 0;
+      // A fighter who vanishes turns to light first, and comes back out of it.
+      const hidden = currentMove(f)?.hidden, light = hidden ? Math.max(0, 1 - Math.abs(f.t - hidden[f.t < hidden[1] ? 0 : 1]) / 5) : 0;
       v.model.place(v.body.pose, { x: f.x, y: f.y, yaw: v.body.yaw, time: this.time, shake: struck ? (this.time % 2 ? 2 : -2) : 0 });
-      v.model.flash(v.flash * 0.75);
+      v.model.flash(Math.max(v.flash * 0.4, light * 0.16));
+      if (f.id === 'skarn') v.model.heat(this.effects.rush.heat);
       v.model.group.visible = !isHidden(f) && (this.closeUp === null || this.closeUp === i);
     });
     if (this.wolf) this.models.wolf.place({ ...this.wolf, yaw: yawAt(this.wolf.turn), y: 0, time: this.time });

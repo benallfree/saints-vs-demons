@@ -162,6 +162,11 @@ class Rig {
     if (SIZE[id]) this.bones.head.scale.setScalar(headSize(id));
   }
 
+  /** Makes the glowing cracks brighter, from 0 to 1. It holds until the figure is placed again. */
+  heat(amount) {
+    this.uniforms.pulse.value *= 1 + 1.6 * amount;
+  }
+
   /** Lights the whole figure up, from 0 to 1. */
   flash(amount) {
     for (const m of this.materials) m.emissive.setRGB(0.8 * amount, 0.72 * amount, 0.6 * amount);

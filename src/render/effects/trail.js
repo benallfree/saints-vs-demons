@@ -1,6 +1,6 @@
 // The light that a blade leaves in the air behind it.
 import * as THREE from 'three';
-import { NOISE } from './fluid.js';
+import { GRAIN, NOISE } from './fluid.js';
 
 const LENGTH = 18;
 
@@ -15,15 +15,16 @@ export class Trail {
     g.setIndex(index);
     this.fade = { value: 0 };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { fade: this.fade, color: { value: new THREE.Vector3(...color) } }, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { ...GRAIN, fade: this.fade, color: { value: new THREE.Vector3(...color) } }, side: THREE.DoubleSide, transparent: true, depthWrite: false, premultipliedAlpha: true,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: `varying vec2 vUv; uniform float fade; uniform vec3 color; ${NOISE}
         void main() { float old = vUv.x, y = vUv.y, silk = .45 + .9 * noise(vec3(y * 16., old * 1.5, 3.)) * noise(vec3(y * 43., old * 2.5, 9.)) * 1.6;
-          float edge = smoothstep(.72, .97, y) * smoothstep(1., .985, y); vec3 c = color * (silk * smoothstep(0., .8, y) * .5 + edge * 2.2 * (1. - old)) * pow(1. - old, 1.7) * fade;
+          float edge = smoothstep(.78, .97, y) * smoothstep(1., .985, y), k = (silk * smoothstep(0., .9, y) * smoothstep(1., .86, y) * .5 + edge * .6 * (1. - old)) * pow(1. - old, 1.5) * fade; vec3 c = color * k * 1.1;
           #ifdef TONE_MAPPING
             c = toneMapping(c);
           #endif
-          gl_FragColor = linearToOutputTexel(vec4(c, 1.)); }`,
+          float a = clamp(k * .55, 0., .8); gl_FragColor = vec4(linearToOutputTexel(vec4(c, 1.)).rgb * .6 + vec3(1., .86, .56) * a, a); }`,
     }));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 6;

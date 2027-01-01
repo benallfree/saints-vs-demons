@@ -5,11 +5,26 @@ import * as THREE from 'three';
 /** The part of the plane that is simulated, in stage units, and its cells per unit for the flow and for the gas. */
 const WIDE = 400, HIGH = 180, FLOW = 0.72, GAS = 2, ROUNDS = 14, SOURCES = 28;
 
+/** Smooth noise in three dimensions, read from a small texture of random numbers. A material that uses it needs the uniform GRAIN. */
 export const NOISE = `
-  float h3(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-  float noise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-    return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
-               mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
+  uniform sampler2D grains;
+  float noise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 v = textureLod(grains, (i.xy + vec2(37., 17.) * i.z + f.xy + .5) / 256., 0.).yx; return mix(v.x, v.y, f.z); }`;
+export const GRAIN = { grains: { value: grains() } };
+
+function grains() {
+  // Green holds the numbers of the layer in front of it, so that one reading gives both.
+  const size = 256, data = new Uint8Array(size * size * 2), one = Uint8Array.from({ length: size * size }, () => Math.random() * 256);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const i = y * size + x;
+    data[i * 2] = one[((y + 17) % size) * size + ((x + 37) % size)];
+    data[i * 2 + 1] = one[i];
+  }
+  const t = new THREE.DataTexture(data, size, size, THREE.RGFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
 
 const HEAD = `precision highp float; precision highp sampler2D;
   in vec2 uv; out vec4 o; const vec2 size = vec2(${WIDE}., ${HIGH}.);
@@ -82,7 +97,7 @@ export class Fluid {
     this.shared = shared;
     this.passes = Object.fromEntries(Object.entries(PASSES).map(([name, code]) => [name, new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, toneMapped: false,
-      uniforms: { ...shared, flow: { value: null }, gas: { value: null }, other: { value: null }, cell: { value: new THREE.Vector2() } },
+      uniforms: { ...GRAIN, ...shared, flow: { value: null }, gas: { value: null }, other: { value: null }, cell: { value: new THREE.Vector2() } },
       vertexShader: 'in vec3 position; out vec2 uv; void main() { uv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0, 1); }',
       fragmentShader: HEAD + code,
     })]));
@@ -93,16 +108,19 @@ export class Fluid {
     this.seen = { value: null };
     for (const { z, order, ...uniforms } of layers) {
       const m = new THREE.Mesh(plane, new THREE.ShaderMaterial({
-        uniforms: { gas: this.seen, time: shared.time, ...Object.fromEntries(Object.entries(uniforms).map(([k, value]) => [k, { value }])) },
+        uniforms: { ...GRAIN, gas: this.seen, time: shared.time, ...Object.fromEntries(Object.entries(uniforms).map(([k, value]) => [k, { value }])) },
         transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
         vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-        fragmentShader: `varying vec2 vUv; uniform sampler2D gas; uniform float time, share, seed, veil; const vec2 size = vec2(${WIDE}., ${HIGH}.); ${NOISE}
+        fragmentShader: `varying vec2 vUv; uniform sampler2D gas; uniform float time, share, seed, veil; uniform float gleam; uniform vec3 tint; const vec2 size = vec2(${WIDE}., ${HIGH}.); ${NOISE}
           vec3 shown(vec3 c) {
             #ifdef TONE_MAPPING
               c = toneMapping(c);
             #endif
             return linearToOutputTexel(vec4(c, 1.)).rgb; }
-          void main() { vec2 p = vUv * size; vec3 light = vec3(0), body = vec3(0); float a = 0.; ${look}
+          void main() { vec2 p = vUv * size; vec3 light = vec3(0), body = vec3(0); float a = 0.;
+            // Most of the plane is empty, and is left out before the costly part.
+            vec2 n = 6. / size, m = texture2D(gas, vUv).xy + texture2D(gas, vUv + n).xy + texture2D(gas, vUv - n).xy + texture2D(gas, vUv + vec2(n.x, -n.y)).xy + texture2D(gas, vUv + vec2(-n.x, n.y)).xy; if (m.x + m.y < .03) discard;
+            ${look}
             float edge = smoothstep(0., .06, vUv.x) * smoothstep(1., .94, vUv.x) * smoothstep(1., .85, vUv.y) * smoothstep(0., 2. + 9. * noise(vec3(p.x * .13, seed, time * .05)), p.y);
             if (edge * (a + light.r + light.b) < .002) discard;
             gl_FragColor = vec4((shown(light) + shown(body) * a) * edge, a * edge); }`,
@@ -204,3 +222,10 @@ export const FIRE = `
   light = mix(vec3(.24, .008, .0), vec3(.72, .085, .004), smoothstep(.03, .26, t)); light = mix(light, vec3(1.35, .33, .025), smoothstep(.24, .55, t)); light = mix(light, vec3(2.3, .95, .16), smoothstep(.52, .88, t)); light = mix(light, vec3(3.4, 2., .7), smoothstep(.88, 1.3, t)); light *= body_;
   float s = 1. - exp(-g.y * (.6 + .8 * noise(vec3(p * .09 + seed, time * .02))) * 1.5 * share); body = mix(vec3(.02, .017, .015), vec3(.075, .065, .058), noise(vec3(p * .06, time * .01))) + vec3(.5, .1, .01) * smoothstep(0., .25, g.x) * .5; a = clamp(s * .62 * (1. - body_ * .5) + body_ * .5, 0., 1.);`;
 export const FIRE_SETTINGS = { lift: 0.2, churn: 0.62, drag: 0.985, curls: 0.35, burst: 0.1, cool: 0.075, fade: 0.982, soot: 0.8 };
+
+/** Mist in the color tint. gleam is how much it shines, and veil how much it hides what is behind it. */
+export const MIST = `
+  vec3 q = vec3(p * .11 + seed, time * .03); vec2 wob = vec2(noise(q) - .5, noise(q + 19.) - .5) * 5. + vec2(noise(q * 2.7 + 7.) - .5, noise(q * 2.7 + 23.) - .5) * 2.4;
+  float fine = noise(vec3(p * .22 + seed * 3., time * .035)) * .6 + noise(vec3(p * .55 + seed * 5., time * .05)) * .4, d = max(0., texture2D(gas, vUv + wob / size).y * (.35 + 1.3 * fine) - .03) * share;
+  light = tint * (d * .5 + d * d * .5) * gleam; body = mix(tint, vec3(1), .4) * (.62 + .4 * fine); a = clamp((1. - exp(-d * 1.6)) * veil, 0., .85);`;
+export const MIST_SETTINGS = { lift: 0.32, churn: 0.34, drag: 0.965, curls: 0.3, burst: 0, cool: 0.1, fade: 0.955, soot: 0 };

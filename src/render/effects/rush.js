@@ -1,5 +1,4 @@
 // Skarn's Cinder Rush: he burns while he runs, and leaves a trail of flames on the floor.
-import * as THREE from 'three';
 import { currentMove } from '../../sim/match.js';
 import { solve } from '../poses.js';
 import { EMBER, FLASH } from './particles.js';
@@ -12,8 +11,7 @@ export class Rush {
   constructor(scene, renderer, particles) {
     this.particles = particles;
     this.fluid = new Fluid(renderer, FIRE_SETTINGS, FIRE, [{ z: -11, order: 3, share: 0.95, seed: 3, veil: 0 }, { z: 15, order: 6, share: 0.6, seed: 41, veil: 0.85 }]);
-    this.light = new THREE.PointLight(0xff6a1c, 0, 300, 1);
-    scene.add(this.fluid.group, this.light);
+    scene.add(this.fluid.group);
     this.floor = [];
     /** How strongly he burns, from 0 to 1. His glowing cracks and the light follow it. */
     this.heat = 0;
@@ -22,7 +20,7 @@ export class Rush {
 
   clear() {
     this.floor = [];
-    this.heat = this.glow = this.light.intensity = this.fluid.asleep = 0;
+    this.heat = this.glow = this.fluid.asleep = 0;
     this.fluid.group.visible = false;
   }
 
@@ -41,7 +39,8 @@ export class Rush {
     this.particles.add(FLASH, [x, y, 18], [0, 0, 0], { life: 9, size: 120, color: [1, 0.42, 0.1], alpha: 0.5, rise: 0.01 });
   }
 
-  step(f, pose, stop) {
+  /** One step. lamp is called with the place, the color and the strength of the light. */
+  step(f, pose, stop, lamp) {
     const mv = f.move === 'special' ? currentMove(f) : null, dt = stop ? 0.35 : 1, { fluid } = this;
     const end = mv ? mv.startup + mv.active : 0, running = mv && f.t >= mv.startup && f.t < end && !f.touched;
     const want = !mv ? 0 : f.t < mv.startup ? 0.15 + 0.85 * (f.t / mv.startup) : running ? 1 : 0;
@@ -81,8 +80,8 @@ export class Rush {
     const burning = Math.max(heat, this.floor.length / 14);
     this.glow += (burning - this.glow) * 0.2;
     const t = fluid.time, flicker = 0.82 + 0.18 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1) + 0.12 * Math.sin(t * 1.7 + 2);
-    this.light.intensity = 1150 * this.glow * flicker;
-    const mid = heat > 0.2 || !this.floor.length ? f.x - f.facing * 22 : this.floor.reduce((sum, s) => sum + s.x, 0) / this.floor.length;
-    if (heat > 0.2 || this.floor.length) this.light.position.set(mid + 3 * Math.sin(t * 0.8), 20 + 26 * heat + 3 * Math.sin(t * 1.1), 34);
+    if (heat > 0.2 || !this.floor.length) this.mid = f.x - f.facing * 22;
+    else this.mid = this.floor.reduce((sum, s) => sum + s.x, 0) / this.floor.length;
+    if (this.glow > 0.02) lamp(this.mid + 3 * Math.sin(t * 0.8), 20 + 26 * heat + 3 * Math.sin(t * 1.1), 34, 0xff6a1c, 1150 * this.glow * flicker);
   }
 }
