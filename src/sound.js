@@ -23,7 +23,7 @@ export class Sound {
       this.master.gain.value = this.muted ? 0 : 0.55;
       this.out.connect(this.master).connect(this.ctx.destination);
       this.musicBus = this.ctx.createGain();
-      this.musicBus.gain.value = 0.3;
+      this.musicBus.gain.value = 0.45;
       this.musicBus.connect(this.out);
       const size = this.ctx.sampleRate;
       this.noise = this.ctx.createBuffer(1, size, size);
@@ -41,7 +41,7 @@ export class Sound {
   }
 
   quiet(on) {
-    if (this.musicBus) this.musicBus.gain.setTargetAtTime(on ? 0.08 : 0.3, this.ctx.currentTime, 0.1);
+    if (this.musicBus) this.musicBus.gain.setTargetAtTime(on ? 0.1 : 0.45, this.ctx.currentTime, 0.1);
   }
 
   tone(type, from, to, length, volume, { at = this.ctx.currentTime, out = this.out, attack = 0.004 } = {}) {

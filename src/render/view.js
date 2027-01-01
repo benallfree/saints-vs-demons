@@ -30,6 +30,7 @@ export class View {
     this.shake = 0;
     this.focus = { x: STAGE_W / 2, y: 58, width: 300, swing: 0 };
     this.orbit = 0;
+    this.orbitSide = 1;
   }
 
   start(m) {
@@ -72,7 +73,7 @@ export class View {
     const celebrating = (m.phase === 'roundEnd' && m.phaseT > 75 || m.phase === 'matchEnd') && m.roundWinner !== 'draw' && m.roundWinner !== null;
     let x = (a.x + b.x) / 2, y = 62, width = Math.max(275, Math.abs(a.x - b.x) + 118), rate = 0.12;
     // A jump moves the camera back and up, so the fighter's head stays in the picture.
-    const top = Math.max(a.y, b.y) + 112, height = width / this.camera.aspect;
+    const top = Math.max(a.y, b.y) + 122, height = width / this.camera.aspect;
     if (top > y + height / 2) {
       width = Math.max(width, (top + 10) * this.camera.aspect);
       y = Math.max(y, top - width / this.camera.aspect / 2);
@@ -82,6 +83,8 @@ export class View {
       width = 190;
       y = 56;
       rate = 0.04;
+      // Circle toward the winner's chest.
+      this.orbitSide = m.fighters[m.roundWinner].facing;
       this.orbit = Math.min(1, this.orbit + 0.008);
     } else this.orbit *= 0.9;
     if (m.phase === 'intro' && m.phaseT < 60) width = Math.max(width, 400 - m.phaseT * 2);
@@ -89,7 +92,7 @@ export class View {
     to.y += (y - to.y) * rate;
     to.width += (width - to.width) * rate;
     // The camera turns a little toward the middle of the stage as the fight moves sideways.
-    const swing = -((to.x - STAGE_W / 2) / (STAGE_W / 2)) * 0.34 + Math.sin(this.time * 0.004) * 0.05 + this.orbit * 0.75;
+    const swing = -((to.x - STAGE_W / 2) / (STAGE_W / 2)) * 0.34 + Math.sin(this.time * 0.004) * 0.05 + this.orbit * 0.75 * this.orbitSide;
     to.swing += (swing - to.swing) * 0.06;
   }
 

@@ -29,6 +29,8 @@ canvas { width: 100%; height: 100%; display: block; }
 #clock.low { color: #ff5a36; }
 
 #call { position: absolute; inset: 32% 0 auto; text-align: center; font-size: calc(9 * var(--u)); line-height: 1; color: #ffd34d; pointer-events: none; }
+#call.result { top: 60%; z-index: 1; font-size: calc(5 * var(--u)); }
+#screen.fighting { cursor: none; }
 #call small { display: block; font-size: .36em; color: #fff; margin-top: .3em; }
 #call.pop { animation: pop .22s ease-out; }
 @keyframes pop { from { transform: scale(1.7); opacity: 0; } }

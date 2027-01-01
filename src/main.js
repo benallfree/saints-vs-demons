@@ -53,6 +53,7 @@ let current = null, chosen = 0;
 function open(title, items, { low = false, extra = '', back = null, start = 0 } = {}) {
   current = { items, back };
   chosen = start;
+  screen.classList.remove('fighting');
   menu.className = 'open' + (low ? ' low' : '');
   menu.innerHTML = title + items.map(i => `<button tabindex="-1">${i[0]}</button>`).join('') + extra;
   menu.querySelectorAll('button').forEach((b, i) => {
@@ -73,6 +74,7 @@ function choose(i) {
 function close() {
   current = null;
   menu.className = '';
+  screen.classList.add('fighting');
 }
 
 function title() {
@@ -172,7 +174,7 @@ function drawHud(m) {
   if (text !== shownCall) {
     shownCall = text;
     call.innerHTML = text;
-    call.classList.remove('pop');
+    call.className = m.phase === 'matchEnd' || (m.phase === 'roundEnd' && m.phaseT >= 70) ? 'result' : '';
     void call.offsetWidth;
     call.classList.add('pop');
   }
@@ -249,4 +251,4 @@ new ResizeObserver(() => view.resize(screen.clientWidth, screen.clientHeight)).o
 view.resize(screen.clientWidth, screen.clientHeight);
 title();
 requestAnimationFrame(frame);
-window.game = Object.assign(game, { view, tick, keys });
+window.game = Object.assign(game, { view, sound, tick, keys });
