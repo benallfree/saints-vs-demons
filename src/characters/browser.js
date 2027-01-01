@@ -22,7 +22,7 @@ let changed = true;
 
 // The page
 
-document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('style.css', import.meta.url).href }));
+document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: import.meta.resolve('./style.css') }));
 document.body.className = 'characters';
 document.body.innerHTML = `
 <canvas id="figure"></canvas>

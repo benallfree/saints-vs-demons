@@ -24,6 +24,9 @@ it sculpts the fighters. Later builds only sculpt the fighters whose files chang
 folder to any web host. The game also works in a subfolder of a site. It can't be opened as a file from the disk, because
 browsers don't load JavaScript modules that way.
 
+The build adds a code to the address of each file, and the code changes when the file does. After an update, browsers then load
+the changed files instead of the old copies they kept. A module has to find other files with `import.meta.resolve` for this to work.
+
 Every push to `main` runs the tests, builds the game and publishes it on GitHub Pages (`.github/workflows/pages.yml`).
 
 ## Controls

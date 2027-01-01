@@ -9,7 +9,7 @@ const DUCK = { hit: 0.6, ko: 0.35, thud: 0.7, block: 0.75, shot: 0.75 };
 
 /** The bytes of a file in assets/. They load while the menu is up, and nothing waits for them. */
 function load(file) {
-  const bytes = fetch(new URL(`../assets/${file}`, import.meta.url), { priority: 'low' }).then(r => {
+  const bytes = fetch(import.meta.resolve(`../assets/${file}`), { priority: 'low' }).then(r => {
     if (!r.ok) throw new Error(`${file} gave status ${r.status}`);
     return r.arrayBuffer();
   });

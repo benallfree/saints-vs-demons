@@ -8,7 +8,7 @@ const Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0);
 
 /** Loads one fighter's meshes and bones, or the wolf's. */
 export async function loadModel(id) {
-  const reply = await fetch(`models/${id}.bin`);
+  const reply = await fetch(import.meta.resolve(`../../models/${id}.bin`));
   if (!reply.ok) throw new Error(`models/${id}.bin is missing. Run npm run build.`);
   // The files are compressed already, so they are small on any web host, whatever its settings.
   const { bones, parts } = unpack(await new Response(reply.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());

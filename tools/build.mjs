@@ -1,6 +1,7 @@
 // Puts the whole game in dist/ as static files, for any web host. Usage: npm run build
+import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
-import { cp, mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bake, IDS } from './bake.mjs';
@@ -14,6 +15,30 @@ const FILES = [
   ['node_modules/three/LICENSE', 'lib/three-LICENSE.txt'],
 ];
 
+/**
+ * Web hosts let browsers keep files for a while, so after an update a browser could mix old files with new ones. To prevent
+ * that, the address of every file ends in a code that changes with its contents. The pages get an import map with these
+ * addresses, so the modules can go on using plain paths. A module finds any other file with import.meta.resolve, which
+ * uses the map too.
+ */
+async function addVersions(folder) {
+  const files = (await readdir(folder, { recursive: true })).map(f => f.replaceAll('\\', '/')).filter(f => /\.(js|css|bin|mp3)$/.test(f)).sort();
+  const imports = {};
+  for (const f of files) {
+    const code = createHash('sha256').update(await readFile(join(folder, f))).digest('hex').slice(0, 10);
+    imports['./' + f] = `./${f}?v=${code}`;
+  }
+  imports.three = imports['./lib/three.module.js'];
+  const map = `<script type="importmap">${JSON.stringify({ imports })}</script>\n`;
+  for (const page of ['index.html', 'sounds.html']) {
+    const html = (await readFile(join(folder, page), 'utf8'))
+      .replace(/<script type="importmap">.*?<\/script>\n/s, '')
+      .replace('<script type="module"', () => map + '<script type="module"')
+      .replace(/(src|href)="([^"]+)"/g, (all, name, path) => (imports['./' + path] ? `${name}="${imports['./' + path].slice(2)}"` : all));
+    await writeFile(join(folder, page), html);
+  }
+}
+
 /** Builds into a folder. The old build stays in place until the new one is complete. */
 export async function build(out) {
   await bake();
@@ -23,6 +48,7 @@ export async function build(out) {
   for (const [from, to] of FILES) {
     await cp(join(root, from), join(fresh, to), { recursive: true, mode: constants.COPYFILE_FICLONE, filter: f => basename(f) !== '.DS_Store' });
   }
+  await addVersions(fresh);
   return {
     fresh,
     /** Puts the new build in place of the old one. */
