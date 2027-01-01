@@ -1,6 +1,8 @@
 // Sparks, dust, fire, embers and the shots.
 import * as THREE from 'three';
 import { STAGE_W } from '../sim/match.js';
+import { Particles } from './effects/particles.js';
+import { Rush } from './effects/rush.js';
 import { glowSprite } from './stage.js';
 
 const MAX = 420;
@@ -61,13 +63,14 @@ const SPARK = { toll: 0xffdf80, mercy: 0xcfe0ff, serpents: 0x8aff9a, wolf: 0x8a8
 
 /** What trails behind a fighter during a special move: colors, size and how it falls. */
 const TRAILS = {
-  skarn: { colors: [0xffe27a, 0xff8a1e, 0xe03a10], size: 1.8, fall: -0.05 },
   joan: { colors: [0xffffff, 0xffd766, 0x6f9cff], size: 1.3, fall: 0.06 },
   michael: { colors: [0xffffff, 0xfff0b8, 0xffcf5a], size: 1.8, fall: 0.05 },
 };
 
 export class Effects {
-  constructor(scene) {
+  constructor(scene, renderer) {
+    this.particles = new Particles(scene);
+    this.rush = new Rush(scene, renderer, this.particles);
     this.scene = scene;
     this.list = [];
     this.cubes = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial({ fog: false }), MAX);
@@ -79,6 +82,12 @@ export class Effects {
     this.bursts = [];
     this.shots = new Map();
     this.embers = true;
+  }
+
+  /** Removes what is left of the match before. */
+  clear() {
+    this.particles.list.length = 0;
+    this.rush.clear();
   }
 
   spawn(x, y, z, vx, vy, vz, life, size, color, gravity = 0.25) {
@@ -104,7 +113,8 @@ export class Effects {
   }
 
   event(e) {
-    if (e.type === 'hit') {
+    if (e.type === 'hit' && e.id === 'skarn' && e.move === 'special') this.rush.burst(e.x, e.y, e.dir ?? 1);
+    else if (e.type === 'hit') {
       this.spray(e.x, e.y, e.heavy ? 30 : 14, e.heavy ? 6.5 : 4.5, [0xffffff, 0xffe27a, 0xff9a2e, 0xff4d20], { size: e.heavy ? 3 : 2.2 });
       this.burst(e.x, e.y, 0xffc060, e.heavy ? 95 : 55, e.heavy ? 320 : 150);
     } else if (e.type === 'block') {
@@ -129,7 +139,9 @@ export class Effects {
   }
 
   /** One simulation step. */
-  step(m) {
+  step(m, poses) {
+    m.fighters.forEach((f, i) => f.id === 'skarn' && this.rush.step(f, poses[i], m.stop));
+    this.particles.step(m.stop ? 0.5 : 1);
     for (const f of m.fighters) {
       const trail = TRAILS[f.id];
       if (trail && f.move === 'special' && f.state === 'attack' && !m.stop) {
@@ -193,6 +205,7 @@ export class Effects {
   }
 
   draw() {
+    this.particles.draw();
     const m = new THREE.Matrix4();
     this.list.forEach((p, i) => {
       const s = p.size * Math.min(1, (p.left / p.life) * 1.6);

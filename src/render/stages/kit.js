@@ -26,6 +26,18 @@ const PUFF = `
     return mix(mix(mix(rnd(i), rnd(i + ivec3(1,0,0)), f.x), mix(rnd(i + ivec3(0,1,0)), rnd(i + ivec3(1,1,0)), f.x), f.y), mix(mix(rnd(i + ivec3(0,0,1)), rnd(i + ivec3(1,0,1)), f.x), mix(rnd(i + ivec3(0,1,1)), rnd(i + ivec3(1,1,1)), f.x), f.y), f.z); }
   float f3(vec3 p, int n) { float s = 0., a = .5, t = 0.; for (int i = 0; i < n; i++) { s += a * n3(p); t += a; a *= .5; p = p * 2.03 + 7.3; } return s / t; }`;
 
+/** A picture of four balls of smoke. */
+export function paintPuffs() {
+  // Four balls of smoke, with the light from the left in red, from above in green, from behind in blue.
+  const data = paint(`${PUFF}
+    float dens(vec3 p, float s) { float n = f3(p * 2.1 + s, 5); return clamp((n * 1.5 - .28 - dot(p, p) * .95) * 3.2, 0., 1.); }
+    void main() { vec2 uv = gl_FragCoord.xy / size * 2.; vec2 i = floor(uv); float s = (i.x + i.y * 2.) * 17.3 + 3.; vec2 q = (fract(uv) * 2. - 1.) * 1.08; float T = 1.; vec3 l = vec3(0);
+      for (int k = 0; k < 30; k++) { vec3 p = vec3(q, 1. - float(k) / 15.); float v = dens(p, s); if (v <= 0.) continue; vec3 sh = vec3(0); for (int j = 1; j < 5; j++) { float u = float(j) * .16; sh += vec3(dens(p + vec3(-u, u * .4, 0), s), dens(p + vec3(0, u, u * .3), s), dens(p + vec3(0, u * .3, -u), s)); }
+        float e = exp(-v * .42); l += T * (1. - e) * exp(-sh * .7); T *= e; }
+      float a = 1. - T; out0 = vec4(a > 0. ? l / a : vec3(0), smoothstep(0., .9, a) * smoothstep(1.08, .8, length(q))); }`, 1024, 1024, 1, 8)[0];
+  return picture(data, 1024, 1024, { color: false, wrap: THREE.ClampToEdgeWrapping });
+}
+
 export class Kit {
   constructor(scene, seed) {
     this.scene = scene;
@@ -257,17 +269,7 @@ export class Kit {
   }
 
   puffTexture() {
-    if (!this.puff) {
-      // Four balls of smoke, with the light from the left in red, from above in green, from behind in blue.
-      const data = paint(`${PUFF}
-        float dens(vec3 p, float s) { float n = f3(p * 2.1 + s, 5); return clamp((n * 1.5 - .28 - dot(p, p) * .95) * 3.2, 0., 1.); }
-        void main() { vec2 uv = gl_FragCoord.xy / size * 2.; vec2 i = floor(uv); float s = (i.x + i.y * 2.) * 17.3 + 3.; vec2 q = (fract(uv) * 2. - 1.) * 1.08; float T = 1.; vec3 l = vec3(0);
-          for (int k = 0; k < 30; k++) { vec3 p = vec3(q, 1. - float(k) / 15.); float v = dens(p, s); if (v <= 0.) continue; vec3 sh = vec3(0); for (int j = 1; j < 5; j++) { float u = float(j) * .16; sh += vec3(dens(p + vec3(-u, u * .4, 0), s), dens(p + vec3(0, u, u * .3), s), dens(p + vec3(0, u * .3, -u), s)); }
-            float e = exp(-v * .42); l += T * (1. - e) * exp(-sh * .7); T *= e; }
-          float a = 1. - T; out0 = vec4(a > 0. ? l / a : vec3(0), smoothstep(0., .9, a) * smoothstep(1.08, .8, length(q))); }`, 1024, 1024, 1, 8)[0];
-      this.puff = picture(data, 1024, 1024, { color: false, wrap: THREE.ClampToEdgeWrapping });
-      this.owned.push(this.puff);
-    }
+    if (!this.puff) this.owned.push(this.puff = paintPuffs());
     return this.puff;
   }
 

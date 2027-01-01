@@ -1,0 +1,57 @@
+// The light that a blade leaves in the air behind it.
+import * as THREE from 'three';
+import { NOISE } from './fluid.js';
+
+const LENGTH = 18;
+
+export class Trail {
+  constructor(scene, color) {
+    this.points = [];
+    const g = this.geometry = new THREE.BufferGeometry(), uv = [], index = [];
+    for (let i = 0; i < LENGTH; i++) uv.push(i / (LENGTH - 1), 0, i / (LENGTH - 1), 1);
+    for (let i = 0; i < LENGTH - 1; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(LENGTH * 6), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(index);
+    this.fade = { value: 0 };
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: { fade: this.fade, color: { value: new THREE.Vector3(...color) } }, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `varying vec2 vUv; uniform float fade; uniform vec3 color; ${NOISE}
+        void main() { float old = vUv.x, y = vUv.y, silk = .45 + .9 * noise(vec3(y * 16., old * 1.5, 3.)) * noise(vec3(y * 43., old * 2.5, 9.)) * 1.6;
+          float edge = smoothstep(.72, .97, y) * smoothstep(1., .985, y); vec3 c = color * (silk * smoothstep(0., .8, y) * .5 + edge * 2.2 * (1. - old)) * pow(1. - old, 1.7) * fade;
+          #ifdef TONE_MAPPING
+            c = toneMapping(c);
+          #endif
+          gl_FragColor = linearToOutputTexel(vec4(c, 1.)); }`,
+    }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 6;
+    this.mesh.visible = false;
+    scene.add(this.mesh);
+  }
+
+  /** One step, with both ends of the blade, or null once the blade doesn't shine anymore. */
+  step(blade) {
+    if (blade && !this.fade.value) this.points = [];
+    if (blade) this.points.unshift(blade);
+    else if (this.points.length) this.points.pop();
+    this.points.length = Math.min(this.points.length, LENGTH);
+    this.fade.value = blade ? 1 : Math.max(0, this.fade.value - 0.07);
+    this.mesh.visible = this.fade.value > 0 && this.points.length > 1;
+    if (!this.mesh.visible) return;
+    const at = this.geometry.attributes.position;
+    for (let i = 0; i < LENGTH; i++) {
+      const [a, b] = this.points[Math.min(i, this.points.length - 1)];
+      at.setXYZ(i * 2, ...a);
+      at.setXYZ(i * 2 + 1, ...b);
+    }
+    at.needsUpdate = true;
+  }
+
+  clear() {
+    this.points = [];
+    this.fade.value = 0;
+    this.mesh.visible = false;
+  }
+}

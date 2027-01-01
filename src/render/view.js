@@ -19,7 +19,7 @@ export class View {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 10, 2400);
     this.stage = new Stage(this.scene);
-    this.effects = new Effects(this.scene);
+    this.effects = new Effects(this.scene, this.renderer);
     this.models = {};
     this.boxes = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({
       vertexColors: true, transparent: true, opacity: 0.45, depthTest: false, fog: false, side: THREE.DoubleSide, toneMapped: false,
@@ -78,6 +78,7 @@ export class View {
     this.round = m.round;
     this.orbit = 0;
     this.effects.embers = this.stage.embers;
+    this.effects.clear();
     const friend = m.fighters.findIndex(f => f.id === 'francis');
     this.wolf = friend < 0 ? null : { owner: friend, x: m.fighters[friend].x - m.fighters[friend].facing * 50, z: -30, turn: m.fighters[friend].facing < 0 ? 1 : 0, speed: 0 };
     if (this.wolf) this.scene.add(this.models.wolf.group);
@@ -117,7 +118,7 @@ export class View {
     }
     for (const v of this.fighters) v.flash = Math.max(0, v.flash - 0.22);
     if (this.wolf && !m.stop) this.moveWolf(m);
-    this.effects.step(m);
+    this.effects.step(m, this.fighters.map(v => v.pose));
     this.follow(m);
   }
 

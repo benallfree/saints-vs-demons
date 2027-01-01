@@ -11,12 +11,12 @@ export const VOICES = {
   tolliver: ['man2', 0.94], pio: ['man2', 0.85], francis: ['man2', 1.04], patrick: ['man1', 0.94], michael: ['man1', 0.88],
   joan: ['woman1', 1.02], teresa: ['woman2', 0.9], skarn: ['demon', 0.95],
 };
-const ARMORED = new Set(['joan', 'michael']);
+export const ARMORED = new Set(['joan', 'michael']);
 
 const placeOf = m => PLACES[FIGHTERS[m.fighters[0].id].stage];
 export const echo = m => (m ? placeOf(m)[1] : 0);
 /** Whether a move strikes with the sword. */
-const withSword = (id, move) => !!FIGHTERS[id].blade && (move === 'special' || move.endsWith('HP'));
+export const withSword = (id, move) => !!FIGHTERS[id].blade && (move === 'special' || move.endsWith('HP'));
 
 /** One sound at a volume. `after` is the seconds to wait, `peak` the second at which it should be loudest. */
 const cue = (sound, volume, more) => ({ sound, volume, ...more });
