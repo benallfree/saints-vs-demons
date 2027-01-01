@@ -1,17 +1,22 @@
-// All sound is made here with Web Audio. Nothing is sampled.
-const NOTE = n => 55 * 2 ** (n / 12);
+// The sound effects are made here with Web Audio. The music is in src/music/.
+import { cue } from './music/cue.js';
+import { Music } from './music/player.js';
 
-// The tune is 4 bars in A minor, 16 steps a bar. Numbers are semitones above low A, and - is a rest.
-const BASS = '0 - 0 0 - 0 12 - 0 - 0 0 - 7 10 - -4 - -4 -4 - -4 8 - -4 - -4 -4 - 3 7 - -7 - -7 -7 - -7 5 - -7 - -7 -7 - 0 3 - -5 - -5 -5 - -5 7 - -5 - -5 -5 - -1 2 -'.split(' ');
-const LEAD = '24 - - 27 - - 31 - 32 - 31 - 27 - 26 - 27 - - 32 - - 36 - 34 - 32 - 31 - 27 - 29 - - 32 - - 36 - 39 - 36 - 32 - 29 - 31 - - 35 - - 38 - 41 - 38 - 35 - 31 -'.split(' ');
-const CHORDS = [[24, 27, 31], [20, 24, 27], [17, 20, 24], [19, 23, 26]];
-const STEP = 60 / 138 / 4;
+const MUSIC = 0.5, MUSIC_PAUSED = 0.12;
+/** How far the music dips under an effect, as a share of its volume. */
+const DUCK = { hit: 0.6, ko: 0.35, thud: 0.7, block: 0.75, shot: 0.75 };
 
 export class Sound {
   constructor() {
     this.ctx = null;
     this.muted = false;
-    this.position = 0;
+    this.playing = {};
+    // Loads while the menu is up. Nothing waits for it, and without it the game has no music.
+    this.samples = fetch(new URL('../assets/music/samples.mp3', import.meta.url), { priority: 'low' }).then(r => {
+      if (!r.ok) throw new Error(`samples.mp3 gave status ${r.status}`);
+      return r.arrayBuffer();
+    });
+    this.samples.catch(() => {});
   }
 
   /** Browsers only allow sound after a key press or click. */
@@ -23,14 +28,14 @@ export class Sound {
       this.master.gain.value = this.muted ? 0 : 0.55;
       this.out.connect(this.master).connect(this.ctx.destination);
       this.musicBus = this.ctx.createGain();
-      this.musicBus.gain.value = 0.45;
-      this.musicBus.connect(this.out);
+      this.musicBus.gain.value = MUSIC;
+      this.musicBus.connect(this.master);
+      this.music = new Music(this.ctx, this.musicBus, this.samples);
       const size = this.ctx.sampleRate;
       this.noise = this.ctx.createBuffer(1, size, size);
       const data = this.noise.getChannelData(0);
       for (let i = 0; i < size; i++) data[i] = Math.random() * 2 - 1;
-      this.next = this.ctx.currentTime + 0.1;
-      setInterval(() => this.schedule(), 50);
+      setInterval(() => this.music.schedule(), 200);
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
   }
@@ -41,7 +46,16 @@ export class Sound {
   }
 
   quiet(on) {
-    if (this.musicBus) this.musicBus.gain.setTargetAtTime(on ? 0.1 : 0.45, this.ctx.currentTime, 0.1);
+    if (this.musicBus) this.musicBus.gain.setTargetAtTime(on ? MUSIC_PAUSED : MUSIC, this.ctx.currentTime, 0.1);
+  }
+
+  /** Plays the music that fits the match. Call it every frame. */
+  follow(match, demo) {
+    if (!this.music) return;
+    const now = { ...cue(match, demo), match, round: match.round }, was = this.playing;
+    this.playing = now;
+    if (now.theme !== was.theme || (now.theme === 'fight' && (now.match !== was.match || now.round !== was.round))) this.music.play(now.theme, now);
+    else if (now.extra !== was.extra) this.music.extra(!!now.extra);
   }
 
   tone(type, from, to, length, volume, { at = this.ctx.currentTime, out = this.out, attack = 0.004 } = {}) {
@@ -78,6 +92,7 @@ export class Sound {
 
   event(e) {
     if (!this.ctx) return;
+    if (DUCK[e.type]) this.music.duck(DUCK[e.type]);
     switch (e.type) {
       case 'swing':
         if (e.special && e.id === 'skarn') {
@@ -111,24 +126,6 @@ export class Sound {
       case 'time': this.bell(247, 1.6, 0.35); break;
       case 'menu': this.tone('square', 440, 440, 0.05, 0.1); break;
       case 'choose': this.bell(440, 0.6, 0.2); break;
-    }
-  }
-
-  schedule() {
-    const now = this.ctx.currentTime;
-    if (this.next < now - 0.5) this.next = now + 0.05;
-    while (this.next < now + 0.2) {
-      const i = this.position % 128, bar = Math.floor(i / 16) % 4, s = i % 64, beat = i % 16;
-      const o = { at: this.next, out: this.musicBus };
-      if (BASS[s] !== '-') this.tone('sawtooth', NOTE(+BASS[s]), NOTE(+BASS[s]), STEP * 1.5, 0.42, o);
-      // The lead rests the first time through.
-      if (i >= 64 && LEAD[s] !== '-') this.tone('square', NOTE(+LEAD[s]), NOTE(+LEAD[s]), STEP * 2.6, 0.16, o);
-      if (beat === 0) for (const n of CHORDS[bar]) this.tone('triangle', NOTE(n), NOTE(n), STEP * 15, 0.16, { ...o, attack: 0.08 });
-      if (beat % 8 === 0 || beat === 10) this.tone('sine', 150, 42, 0.13, 0.9, o);
-      if (beat % 8 === 4) this.hiss('bandpass', 1900, 1100, 0.13, 0.5, { ...o, q: 0.7 });
-      if (beat % 2 === 0) this.hiss('highpass', 7500, 7000, 0.03, 0.14, o);
-      this.next += STEP;
-      this.position++;
     }
   }
 }

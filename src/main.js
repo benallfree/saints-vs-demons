@@ -314,6 +314,7 @@ function frame(now) {
     tick();
   }
   view.render(game.match);
+  sound.follow(game.match, game.demo);
   drawHud(game.match);
   if (!debug.hidden) drawDebug(game.match);
 }

@@ -60,7 +60,9 @@ report many keys held at once, which can drop presses when two people play.
 - `src/sim/` is the match: rules, moves and the computer opponent. It runs 60 steps a second and doesn't draw anything.
   Move timing, damage and hit boxes are in `src/sim/fighters.js`.
 - `src/render/` draws the match with three.js. `poses.js` holds the fighters' poses.
-- `src/sound.js` makes the music and sound effects.
+- `src/sound.js` makes the sound effects and starts the music.
+- `src/music/` is the music. `score.js` holds the notes, `cue.js` chooses what to play at each point of a match, and
+  `player.js` plays it. `assets/music/samples.mp3` holds the recorded instruments (3.2 MB).
 
 Press 0 in the game to show the boxes: green can be hit, and red is an attack that hits. Then 9 freezes the match and 8
 moves it one step.
@@ -69,4 +71,17 @@ moves it one step.
 npm test
 ```
 
-All models, sounds and music are made by the code in this repository. The fighters are described in `tools/sculpt/`. After changing them, run `npm run bake` and reload the page. three.js is the only dependency (MIT license).
+## Music
+
+The score is original. To change it, edit `src/music/score.js` and reload the page.
+
+To change which recordings it uses, edit `tools/music/library.mjs` and run `npm run music`. This needs ffmpeg, and it
+downloads the recordings to `build/vsco2/` the first time (150 MB).
+
+## Credits
+
+The instruments in the music are recordings from [VSCO 2: Community Edition](https://versilian-studios.com/vsco-community/)
+by Versilian Studios (Sam Gossner) and Ivy Audio (Simon Dalzell). They are in the public domain under CC0 1.0. The license
+text is in `assets/music/LICENSE-VSCO2.txt`.
+
+All models and sound effects are made by the code in this repository. The fighters are described in `tools/sculpt/`. After changing them, run `npm run bake` and reload the page. three.js is the only dependency (MIT license).

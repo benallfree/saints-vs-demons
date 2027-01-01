@@ -7,8 +7,8 @@ import { bake } from './tools/bake.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const port = Number(process.env.PORT ?? 5180);
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
-const allowed = ['index.html', 'style.css', 'src' + sep, 'build' + sep, join('node_modules', 'three', 'build') + sep];
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.mp3': 'audio/mpeg' };
+const allowed = ['index.html', 'style.css', 'src' + sep, 'assets' + sep, 'build' + sep, join('node_modules', 'three', 'build') + sep];
 
 await bake();
 const server = createServer((req, res) => {
