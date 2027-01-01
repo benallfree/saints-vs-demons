@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { hitBox, hurtBoxes, shotBox, STAGE_W } from '../sim/match.js';
 import { Effects } from './effects.js';
-import { Model } from './models.js';
+import { loadModel } from './models.js';
 import { blend, followRate, targetPose } from './poses.js';
 import { Stage } from './stage.js';
 
@@ -26,6 +26,7 @@ export class View {
     this.boxes.frustumCulled = false;
     this.boxes.visible = false;
     this.scene.add(this.boxes);
+    this.reflections();
     this.time = 0;
     this.shake = 0;
     this.focus = { x: STAGE_W / 2, y: 58, width: 300, swing: 0 };
@@ -33,10 +34,35 @@ export class View {
     this.orbitSide = 1;
   }
 
+  /** Loads the fighters. Call it once, before start(). */
+  async load(ids) {
+    await Promise.all(ids.map(async id => { this.models[id] = await loadModel(id); }));
+  }
+
+  /** A small surrounding of soft lights, so that metal and wet surfaces have something to reflect. */
+  reflections() {
+    const room = new THREE.Scene(), panel = (color, power, w, h, x, y, z) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide }));
+      m.position.set(x, y, z);
+      m.lookAt(0, 0, 0);
+      room.add(m);
+    };
+    room.background = new THREE.Color(0x14162c);
+    panel(0xaebcff, 5, 8, 5, -3, 9, 5);
+    panel(0xffb066, 6, 3, 5, -9, 1, 1);
+    panel(0xff5a20, 6, 4, 4, 9, 0, 1);
+    panel(0x8f9dff, 2.5, 10, 4, 0, 4, -9);
+    panel(0x3a3448, 1, 20, 20, 0, -6, 0);
+    const maker = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = maker.fromScene(room, 0.03).texture;
+    this.scene.environmentIntensity = 0.5;
+    maker.dispose();
+  }
+
   start(m) {
     for (const { group } of Object.values(this.models)) this.scene.remove(group);
     this.fighters = m.fighters.map(f => {
-      const model = this.models[f.id] ??= new Model(f.id);
+      const model = this.models[f.id];
       this.scene.add(model.group);
       return { model, pose: targetPose(f), flash: 0 };
     });

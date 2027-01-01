@@ -97,6 +97,9 @@ export class Stage {
     this.moonlight.shadow.bias = -0.0006;
     this.moonlight.shadow.normalBias = 0.6;
     scene.add(this.moonlight, this.moonlight.target);
+    // Light from behind picks out the fighters' outlines.
+    this.rim = new THREE.DirectionalLight(0x9db2ff, 2.2);
+    scene.add(this.rim, this.rim.target);
     const point = (color, power, x, y, z, reach) => {
       const l = new THREE.PointLight(color, power, reach, 1);
       l.position.set(x, y, z);
@@ -259,5 +262,7 @@ export class Stage {
     this.lavaLight.intensity = 170 * (1 + 0.12 * Math.sin(time * 2.1));
     this.moonlight.position.set(focus - 130, 330, 250);
     this.moonlight.target.position.set(focus, 30, 0);
+    this.rim.position.set(focus + 120, 190, -260);
+    this.rim.target.position.set(focus, 50, 0);
   }
 }

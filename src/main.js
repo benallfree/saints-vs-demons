@@ -249,6 +249,16 @@ function frame(now) {
 
 new ResizeObserver(() => view.resize(screen.clientWidth, screen.clientHeight)).observe(screen);
 view.resize(screen.clientWidth, screen.clientHeight);
-title();
-requestAnimationFrame(frame);
+menu.className = 'open';
+menu.innerHTML = '<h2>Loading</h2>';
+try {
+  await view.load(['tolliver', 'skarn']);
+  title();
+  last = performance.now();
+  requestAnimationFrame(frame);
+} catch (e) {
+  menu.innerHTML = '<h2>The game did not load</h2><p class="hint"></p>';
+  menu.querySelector('p').textContent = e.message;
+  throw e;
+}
 window.game = Object.assign(game, { view, sound, tick, keys });

@@ -12,7 +12,7 @@ npm install
 npm start
 ```
 
-Then open http://localhost:5180. To use another port, run `PORT=9000 npm start`.
+The first start takes about 5 seconds longer, because it sculpts the fighters and saves them in `build/`. Then open http://localhost:5180. To use another port, run `PORT=9000 npm start`.
 
 ## Controls
 
@@ -54,4 +54,4 @@ moves it one step.
 npm test
 ```
 
-All models, sounds and music are made by the code in this repository. three.js is the only dependency (MIT license).
+All models, sounds and music are made by the code in this repository. The fighters are described in `tools/sculpt/`. After changing them, run `npm run bake` and reload the page. three.js is the only dependency (MIT license).

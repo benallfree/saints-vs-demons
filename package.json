@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node serve.mjs",
+    "bake": "node tools/bake.mjs",
     "test": "node --test"
   },
   "engines": {

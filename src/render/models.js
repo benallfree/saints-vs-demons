@@ -1,159 +1,153 @@
-// The two fighters as sets of simple low-poly shapes, one group per bone. Each bone runs up its own y axis from its start.
+// The two fighters: sculpted meshes from build/, bent by a skeleton that follows the poses.
 import * as THREE from 'three';
+import { glowSprite } from './stage.js';
 import { SIZE, solve } from './poses.js';
 
-const UP = new THREE.Vector3(0, 1, 0);
+const Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0);
 
-const mat = (color, more = {}) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.8, ...more });
-const glow = (color, strength = 1.6) => mat(0x000000, { emissive: color, emissiveIntensity: strength });
-
-function add(parent, geometry, material, [x = 0, y = 0, z = 0] = [], [rx = 0, ry = 0, rz = 0] = [], [sx = 1, sy = 1, sz = 1] = []) {
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.position.set(x, y, z);
-  mesh.rotation.set(rx, ry, rz);
-  mesh.scale.set(sx, sy, sz);
-  mesh.castShadow = mesh.receiveShadow = true;
-  parent.add(mesh);
-  return mesh;
-}
-const tube = (top, bottom, height, sides = 8, open = false) => new THREE.CylinderGeometry(top, bottom, height, sides, 1, open);
-const ball = (r, w = 8, h = 6) => new THREE.SphereGeometry(r, w, h);
-const ring = (r, thick, sides = 6, around = 16) => new THREE.TorusGeometry(r, thick, sides, around);
-const spike = (r, h, sides = 6) => new THREE.ConeGeometry(r, h, sides);
-
-/** A tapering curved horn or tail made of short pieces through the points. */
-function curved(parent, material, points, r0, r1) {
-  const v = points.map(p => new THREE.Vector3(...p));
-  for (let i = 0; i + 1 < v.length; i++) {
-    const at = k => r0 + (r1 - r0) * (k / (v.length - 1));
-    const d = v[i + 1].clone().sub(v[i]);
-    const piece = add(parent, tube(at(i + 1), at(i), d.length() * 1.08, 7), material);
-    piece.position.copy(v[i]).addScaledVector(d, 0.5);
-    piece.quaternion.setFromUnitVectors(UP, d.normalize());
-  }
+/** Loads one fighter's meshes and bones. */
+export async function loadModel(id) {
+  const reply = await fetch(`build/${id}.bin`);
+  if (!reply.ok) throw new Error(`build/${id}.bin is missing. Start the game with npm start.`);
+  const data = await reply.arrayBuffer();
+  const size = new DataView(data).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, size))), base = 4 + size;
+  const parts = head.parts.map(p => {
+    const g = new THREE.BufferGeometry(), n = p.vertices;
+    const set = (name, Type, at, width, normalized) => g.setAttribute(name, new THREE.BufferAttribute(new Type(data, base + at, n * width), width, normalized));
+    set('position', Float32Array, p.position, 3, false);
+    set('normal', Int8Array, p.normal, 4, true);
+    set('tint', Uint8Array, p.tint, 4, true);
+    set('surface', Uint8Array, p.surface, 4, true);
+    set('skinIndex', Uint8Array, p.skinIndex, 4, false);
+    set('skinWeight', Uint8Array, p.skinWeight, 4, true);
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(data, base + p.index, p.indices), 1));
+    return { name: p.name, geometry: g };
+  });
+  return new Model(id, head.bones, parts);
 }
 
-const BONES = ['torso', 'skirt', 'head', 'armF', 'armB', 'foreF', 'foreB', 'thighF', 'thighB', 'shinF', 'shinB', 'footF', 'footB'];
-
-function buildSaint(b) {
-  const robe = mat(0x7a5230), dark = mat(0x4b3020), skin = mat(0xd9a27c), hair = mat(0x6b3f22);
-  const bronze = mat(0xd08a3a, { metalness: 0.45, roughness: 0.35 }), rope = mat(0xe2cf9a), leather = mat(0x33221a);
-
-  add(b.torso, tube(9.6, 7.6, 24, 9), robe, [0, 12, 0], [], [0.78, 1, 1.05]);
-  add(b.torso, ball(7.5), robe, [1.5, 17, 0], [], [0.9, 0.9, 1.25]);
-  add(b.torso, ring(6.2, 2.7, 6, 12), dark, [-0.5, 25, 0], [Math.PI / 2 - 0.15, 0, 0], [0.95, 1.15, 1]);
-  add(b.torso, spike(5, 11, 7), dark, [-6.5, 19, 0], [0, 0, 2.8]);
-  add(b.torso, ring(7.2, 1.1, 5, 14), rope, [0, 2, 0], [Math.PI / 2, 0, 0], [0.85, 1.1, 1.2]);
-  add(b.torso, tube(0.7, 0.9, 14, 5), rope, [6.4, -5, 3], [0, 0, 0.08]);
-  add(b.torso, tube(1.2, 3, 4.6, 8), bronze, [6.8, -13, 3]);
-  add(b.torso, tube(0.5, 0.5, 11, 5), rope, [5.5, 20, 3.4], [0.5, 0, -0.2]);
-  add(b.torso, tube(0.5, 0.5, 11, 5), rope, [5.5, 20, -3.4], [-0.5, 0, -0.2]);
-  add(b.torso, ring(2.6, 0.8, 5, 10), bronze, [8.4, 13, 0], [0, Math.PI / 2, 0]);
-
-  add(b.skirt, tube(7.6, 12, 21, 10, true), mat(0x6c4729, { side: THREE.DoubleSide }), [0, -8, 0], [], [0.85, 1, 1]);
-
-  add(b.head, tube(3.2, 3.6, 6, 7), skin, [0, -7, 0]);
-  add(b.head, ball(7.4, 10, 8), skin, [0, 0, 0], [], [0.95, 1.08, 0.9]);
-  add(b.head, ring(5, 2.7, 6, 12), hair, [-1.5, 1.6, 0], [Math.PI / 2, 0.3, 0], [0.98, 0.98, 1.7]);
-  add(b.head, ball(5, 8, 6), hair, [3.6, -5.2, 0], [], [0.85, 1.05, 1.05]);
-  add(b.head, spike(3.6, 7, 7), hair, [4.2, -10, 0], [Math.PI, 0, 0]);
-  add(b.head, spike(1.5, 3.4, 5), skin, [7.6, -0.8, 0], [0, 0, -0.5]);
-  for (const z of [-2.8, 2.8]) {
-    add(b.head, ball(1.15, 6, 5), mat(0xffffff), [6.1, 1.4, z]);
-    add(b.head, ball(0.7, 6, 5), mat(0x1b2433), [6.95, 1.4, z]);
-    add(b.head, new THREE.BoxGeometry(1.6, 1, 3.4), hair, [6.5, 3.4, z], [z > 0 ? 0.25 : -0.25, 0, 0]);
+// Fine surface detail by kind of material, as a height over the skin. It sticks to the body because it uses the rest pose.
+const DETAIL = `
+  varying vec3 vRest; varying vec3 vTint; varying vec3 vSurf; flat varying float vKind;
+  uniform float pulse;
+  float h1(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+  float n1(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+    return mix(mix(mix(h1(i), h1(i + vec3(1,0,0)), f.x), mix(h1(i + vec3(0,1,0)), h1(i + vec3(1,1,0)), f.x), f.y),
+               mix(mix(h1(i + vec3(0,0,1)), h1(i + vec3(1,0,1)), f.x), mix(h1(i + vec3(0,1,1)), h1(i + vec3(1,1,1)), f.x), f.y), f.z); }
+  // Distance to the nearest border between random cells.
+  float cells(vec3 p) { vec3 i = floor(p), f = fract(p); float a = 9., b = 9.;
+    for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
+      vec3 o = vec3(x, y, z), q = i + o; vec3 r = o + vec3(h1(q), h1(q + 17.), h1(q + 43.)) * .8 - f; float d = dot(r, r);
+      if (d < a) { b = a; a = d; } else if (d < b) b = d; }
+    return sqrt(b) - sqrt(a); }
+  float crack(vec3 p) { vec3 q = p * .27 + n1(p * .55) * .8; return smoothstep(.02, .0, cells(q) - .07 * vSurf.z * (.35 + n1(p * .4))) * step(.05, vSurf.z); }
+  float detail(vec3 p) {
+    if (vKind < .5) return 0.;
+    if (vKind < 1.5) return n1(p * 4.5) * .035;
+    if (vKind < 2.5) return (sin(p.y * 8.) * sin((p.x + p.z) * 8.) * .5 + n1(p * 3.)) * .05;
+    if (vKind < 3.5) return n1(p * vec3(1.5, 9., 1.5)) * .03 + n1(p * 2.5) * .03;
+    if (vKind < 4.5) return n1(p * vec3(6., 1., 6.)) * .09;
+    if (vKind < 5.5) return n1(p * vec3(2.5, 6., 2.5)) * .05;
+    if (vKind < 6.5) return min(1., cells(p * 1.35) * 2.5) * .07 + n1(p * 5.) * .03;
+    return min(1., cells(p * 2.2) * 2.5) * .05;
   }
-  const halo = add(b.head, ring(8, 0.75, 6, 28), glow(0xffcc55, 2.2), [-2, 12.5, 0], [Math.PI / 2, 0.22, 0]);
-  halo.castShadow = false;
+  vec3 roughen(vec3 pos, vec3 N, float side) {
+    vec3 rx = dFdx(vRest), ry = dFdy(vRest); float fade = 1. - smoothstep(.08, .3, max(length(rx), length(ry)));
+    if (fade <= 0.) return N;
+    float h = detail(vRest);
+    vec2 dH = vec2(detail(vRest + rx) - h, detail(vRest + ry) - h) * fade;
+    vec3 sx = dFdx(pos), sy = dFdy(pos), r1 = cross(sy, N), r2 = cross(N, sx); float det = dot(sx, r1) * side;
+    return normalize(abs(det) * N - sign(det) * (dH.x * r1 + dH.y * r2));
+  }`;
 
-  for (const s of ['F', 'B']) {
-    add(b['arm' + s], ball(5), robe);
-    add(b['arm' + s], tube(5.2, 4.2, 15, 8), robe, [0, 8, 0]);
-    add(b['fore' + s], tube(3.9, 3.2, 10, 8), bronze, [0, 7, 0]);
-    add(b['fore' + s], ring(3.9, 0.8, 5, 10), bronze, [0, 11, 0], [Math.PI / 2, 0, 0]);
-    add(b['fore' + s], ring(3.4, 0.8, 5, 10), bronze, [0, 3.5, 0], [Math.PI / 2, 0, 0]);
-    add(b['fore' + s], ball(4.3, 7, 5), bronze, [0, 15.6, 0], [], [1, 1.05, 0.9]);
-    add(b['thigh' + s], tube(4.3, 6, 22, 8), dark, [0, 10, 0]);
-    add(b['shin' + s], ball(4.2), dark);
-    add(b['shin' + s], tube(3, 4.1, 20, 8), mat(0xb9a684), [0, 10, 0]);
-    add(b['foot' + s], new THREE.BoxGeometry(12, 4.4, 6), leather, [2.6, -1.4, 0]);
-    add(b['foot' + s], ball(3.5), leather);
-  }
+function material(pulse, options = {}) {
+  const m = new THREE.MeshStandardMaterial({ emissive: 0x000000, envMapIntensity: 1, ...options });
+  m.onBeforeCompile = s => {
+    s.uniforms.pulse = pulse;
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', `#include <common>
+        attribute vec4 tint; attribute vec4 surface;
+        varying vec3 vRest; varying vec3 vTint; varying vec3 vSurf; flat varying float vKind;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vRest = position; vTint = tint.rgb; vSurf = surface.rgb; vKind = floor(surface.a * 255. + .5);`);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>' + DETAIL)
+      .replace('#include <color_fragment>', `diffuseColor.rgb = pow(vTint, vec3(2.2));
+        float hot = max(vKind == 6. ? crack(vRest) * .7 : 0., smoothstep(.72, .85, vSurf.z));
+        if (vKind == 6.) diffuseColor.rgb *= 1. - .85 * hot;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vSurf.x + (n1(vRest * 1.7) - .5) * .18, .05, 1.);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.y;')
+      .replace('#include <normal_fragment_maps>', 'normal = roughen(-vViewPosition, normal, faceDirection);')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1., .2, .015) * hot * pulse + vec3(.3, .25, .03) * pow(hot, 5.) * pulse;');
+  };
+  return m;
 }
 
-function buildDemon(b) {
-  const red = mat(0xb02a22, { roughness: 0.6 }), deep = mat(0x6d1418, { roughness: 0.7 }), bone = mat(0xe3d2ac);
-  const black = mat(0x1d1517), iron = mat(0x3b3a40, { metalness: 0.5, roughness: 0.45 }), fire = glow(0xff6a1a, 2);
-
-  add(b.torso, tube(10.6, 6.6, 25, 9), red, [0, 12.5, 0], [], [0.75, 1, 1.15]);
-  for (const z of [-4.8, 4.8]) add(b.torso, ball(5.6, 7, 6), red, [4, 18, z], [], [0.75, 0.85, 1]);
-  for (const [y, z] of [[10, 2.2], [10, -2.2], [5.5, 2], [5.5, -2]]) add(b.torso, ball(2.4, 6, 5), deep, [5.6, y, z], [], [0.7, 1, 1]);
-  add(b.torso, new THREE.BoxGeometry(0.8, 9, 1), fire, [8.3, 16, 0], [0.25, 0, 0]);
-  add(b.torso, new THREE.BoxGeometry(0.8, 5, 0.9), fire, [8, 19, 2.4], [-0.9, 0, 0]);
-  add(b.torso, new THREE.BoxGeometry(0.8, 5, 0.9), fire, [7.6, 12, -2], [-0.8, 0, 0]);
-  for (let i = 0; i < 4; i++) add(b.torso, spike(1.8, 6, 5), bone, [-8 + i * 0.4, 21 - i * 5.5, 0], [0, 0, 1.9]);
-  add(b.torso, ring(7, 1.6, 5, 12), iron, [0, 1.5, 0], [Math.PI / 2, 0, 0], [0.9, 1.15, 1]);
-  add(b.torso, ball(2.6, 6, 5), bone, [7.2, 1.5, 0]);
-
-  add(b.skirt, new THREE.BoxGeometry(1.4, 17, 8), black, [6, -8, 0], [0, 0, 0.1]);
-  add(b.skirt, new THREE.BoxGeometry(1.4, 15, 9), black, [-6, -7, 0], [0, 0, -0.1]);
-  add(b.skirt, tube(7.4, 7.8, 8, 9), black, [0, -3, 0], [], [0.9, 1, 1.05]);
-
-  add(b.head, tube(4.2, 5, 7, 7), red, [-1, -7, 0]);
-  add(b.head, ball(7.2, 9, 7), red, [0, 0, 0], [], [1, 1.05, 0.88]);
-  add(b.head, new THREE.BoxGeometry(7, 4.4, 7), deep, [4, -4.6, 0], [0, 0, -0.12]);
-  add(b.head, new THREE.BoxGeometry(4, 2.4, 10), deep, [5.2, 3.3, 0], [0, 0, -0.35]);
-  add(b.head, spike(2.2, 7, 5), deep, [5.5, -9, 0], [Math.PI, 0, -0.25]);
-  for (const z of [-2.7, 2.7]) {
-    add(b.head, ball(1.4, 6, 5), glow(0xffd23a, 2.6), [6.6, 1, z], [], [0.7, 0.8, 1.2]);
-    add(b.head, spike(0.8, 3.2, 5), bone, [7.2, -1.6, z * 0.8]);
-    const s = Math.sign(z);
-    curved(b.head, bone, [[1, 4, s * 4.5], [1, 8, s * 9], [2.5, 13, s * 11], [6, 17, s * 10.5], [9.5, 18.5, s * 8.5]], 2.7, 0.5);
-    add(b.head, spike(1.9, 7, 5), red, [-1.5, 1.5, s * 8], [s * 1.25, 0, 0.3]);
-  }
-
-  for (const s of ['F', 'B']) {
-    add(b['arm' + s], ball(6.2), red);
-    add(b['arm' + s], spike(2.4, 8, 5), bone, [0, -5, 0], [Math.PI, 0, 0]);
-    add(b['arm' + s], tube(3.8, 5.2, 16, 8), red, [0, 8, 0]);
-    add(b['fore' + s], ball(4), red);
-    add(b['fore' + s], tube(4.6, 3.6, 14, 8), deep, [0, 7.5, 0]);
-    add(b['fore' + s], tube(4.9, 4.5, 5, 8), iron, [0, 8, 0]);
-    add(b['fore' + s], ball(4.3, 7, 5), red, [0, 15.4, 0]);
-    for (const z of [-2.4, 0, 2.4]) add(b['fore' + s], spike(1, 6, 4), bone, [1, 20, z]);
-    add(b['thigh' + s], tube(4.4, 7, 23, 8), red, [0, 10.5, 0]);
-    add(b['shin' + s], ball(4.6), deep);
-    add(b['shin' + s], tube(2.9, 4.6, 21, 8), deep, [0, 10.5, 0]);
-    add(b['foot' + s], tube(3.2, 5, 6, 7), black, [1, -1, 0], [], [1.25, 1, 1]);
-    add(b['foot' + s], spike(1.6, 5, 5), bone, [-4, 2, 0], [0, 0, 1.9]);
-  }
-}
+const gold = () => new THREE.MeshStandardMaterial({ color: 0xd9973f, metalness: 0.9, roughness: 0.25 });
 
 /** A fighter in the scene. place() puts every bone where the pose says. */
 export class Model {
-  constructor(id) {
+  constructor(id, bones, parts) {
     this.id = id;
     this.group = new THREE.Group();
     this.bones = {};
-    for (const name of BONES) this.group.add(this.bones[name] = new THREE.Group());
-    (id === 'skarn' ? buildDemon : buildSaint)(this.bones);
-    for (const b of Object.values(this.bones)) b.scale.setScalar(SIZE[id]);
-    if (id === 'skarn') this.addTail();
-    this.materials = new Set();
-    this.group.traverse(o => o.isMesh && this.materials.add(o.material));
-    for (const m of this.materials) m.userData = { emissive: m.emissive.clone(), strength: m.emissiveIntensity };
+    const list = bones.map(b => {
+      const bone = this.bones[b.name] = new THREE.Bone();
+      bone.matrix.makeBasis(...[b.x, b.y, b.z].map(v => new THREE.Vector3(...v))).setPosition(...b.origin);
+      bone.matrix.decompose(bone.position, bone.quaternion, bone.scale);
+      this.group.add(bone);
+      return bone;
+    });
+    this.group.updateMatrixWorld(true);
+    const skeleton = new THREE.Skeleton(list);
+    this.pulse = { value: 1 };
+    this.materials = [];
+    for (const { name, geometry } of parts) {
+      const m = material(this.pulse, name === 'cloth' ? { side: THREE.DoubleSide } : {});
+      const mesh = new THREE.SkinnedMesh(geometry, m);
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+      mesh.bind(skeleton, new THREE.Matrix4());
+      this.materials.push(m);
+    }
+    this.tail = bones.filter(b => b.name.startsWith('tail')).map(b => this.bones[b.name]);
+    for (const b of list) b.scale.setScalar(SIZE[id]);
+    if (id === 'tolliver') this.addHalo();
   }
 
-  addTail() {
-    const red = mat(0xb02a22), tip = mat(0xe3d2ac);
-    this.tail = [];
-    for (let i = 0; i < 9; i++) {
-      const piece = new THREE.Group();
-      add(piece, tube(2.9 - i * 0.24, 3.2 - i * 0.24, 6.4, 6), red, [0, 3, 0]);
-      if (i === 8) add(piece, spike(3.2, 8, 4), tip, [0, 9, 0], [], [0.5, 1, 1]);
-      this.group.add(piece);
-      this.tail.push(piece);
+  addHalo() {
+    const halo = this.halo = new THREE.Group(), light = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.95, 0.28), fog: false });
+    const add = (geometry, mat, y = 0) => {
+      const m = new THREE.Mesh(geometry, mat);
+      m.position.y = y;
+      halo.add(m);
+      return m;
+    };
+    add(new THREE.TorusGeometry(7.6, 0.42, 10, 72), light).rotation.x = Math.PI / 2;
+    add(new THREE.TorusGeometry(6.3, 0.16, 8, 64), light).rotation.x = Math.PI / 2;
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2, long = i % 2 ? 1.1 : 2.3;
+      const ray = add(new THREE.ConeGeometry(0.24, long, 5), light);
+      ray.position.set(Math.cos(a) * (8 + long / 2), 0, Math.sin(a) * (8 + long / 2));
+      ray.quaternion.setFromUnitVectors(Y, new THREE.Vector3(Math.cos(a), 0, Math.sin(a)));
     }
+    halo.add(glowSprite(0xffc860, 30, 0.35));
+    halo.position.set(-2, 12.6, 0);
+    this.bones.head.add(halo);
+
+    // The abbey's hand bell, hung from the belt on the camera's side.
+    const bell = this.bell = new THREE.Group(), metal = gold();
+    const outline = [[0, 4.4], [0.9, 4.3], [1.3, 3.7], [1.45, 2.4], [1.75, 1.2], [2.4, 0.35], [2.65, 0], [2.4, 0], [1.6, 1.1], [0, 3.6]].reverse().map(p => new THREE.Vector2(...p));
+    const shell = new THREE.Mesh(new THREE.LatheGeometry(outline, 32), metal);
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.22, 8, 20), metal), tongue = new THREE.Mesh(new THREE.SphereGeometry(0.75, 14, 10), metal);
+    shell.position.y = -5.4;
+    loop.position.y = -0.5;
+    tongue.position.y = -5.5;
+    for (const m of [shell, loop, tongue]) m.castShadow = true;
+    bell.add(shell, loop, tongue);
+    bell.position.set(3.4, 0, 10.6);
+    this.bones.skirt.add(bell);
   }
 
   place(pose, { x, y, facing, time, shake = 0 }) {
@@ -161,22 +155,21 @@ export class Model {
     this.group.position.set(x + shake, y, 0);
     // Mirroring instead of turning keeps the chest toward the camera on both sides.
     this.group.scale.set(facing, 1, 1);
+    const turn = (bone, at, roll, yaw) => {
+      bone.position.fromArray(at);
+      bone.quaternion.setFromAxisAngle(Z, roll).multiply(new THREE.Quaternion().setFromAxisAngle(Y, yaw));
+    };
+    turn(b.torso, j.hip, pose.roll - pose.lean, -pose.twist);
+    turn(b.skirt, j.hip, pose.roll - pose.lean * 0.35, -pose.twist * 0.5);
+    turn(b.head, j.head, pose.roll - pose.lean * 0.3 - pose.head, -0.45);
 
-    const upright = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), pose.roll - pose.lean);
-    const yaw = a => new THREE.Quaternion().setFromAxisAngle(UP, a);
-    b.torso.position.fromArray(j.hip);
-    b.torso.quaternion.copy(upright).multiply(yaw(-pose.twist));
-    b.skirt.position.fromArray(j.hip);
-    b.skirt.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), pose.roll - pose.lean * 0.35).multiply(yaw(-pose.twist * 0.5));
-    b.head.position.fromArray(j.head);
-    b.head.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), pose.roll - pose.lean * 0.3 - pose.head).multiply(yaw(-0.45));
-
-    const from = new THREE.Vector3(), to = new THREE.Vector3();
+    const dir = new THREE.Vector3(), across = new THREE.Vector3(), side = new THREE.Vector3(), m = new THREE.Matrix4();
     const stretch = (bone, a, c) => {
-      from.fromArray(j[a]);
-      to.fromArray(j[c]).sub(from).normalize();
-      bone.position.copy(from);
-      bone.quaternion.setFromUnitVectors(UP, to);
+      dir.fromArray(j[c]).sub(side.fromArray(j[a])).normalize();
+      across.crossVectors(dir, Z).normalize();
+      side.crossVectors(across, dir);
+      bone.position.fromArray(j[a]);
+      bone.quaternion.setFromRotationMatrix(m.makeBasis(across, dir, side));
     };
     for (const s of ['F', 'B']) {
       stretch(b['arm' + s], 'shoulder' + s, 'elbow' + s);
@@ -184,37 +177,31 @@ export class Model {
       stretch(b['thigh' + s], 'pelvis' + s, 'knee' + s);
       stretch(b['shin' + s], 'knee' + s, 'ankle' + s);
       const foot = b['foot' + s], k = j['knee' + s], a = j['ankle' + s];
-      foot.position.fromArray(a);
       // A foot on the floor stays flat. A raised one points the way the shin does.
       const raised = Math.min(1, Math.max(0, (a[1] + y - 6) / 12));
       const shin = Math.atan2(a[1] - k[1], a[0] - k[0]);
-      foot.rotation.set(0, 0, raised * (shin + Math.PI / 2) * 0.8);
-      foot.rotation.y = s === 'B' ? -0.35 : -0.1;
+      foot.position.fromArray(a);
+      foot.rotation.set(0, s === 'B' ? -0.35 : -0.1, raised * (shin + Math.PI / 2) * 0.8);
     }
-    if (this.tail) this.swingTail(j.hip, pose, time);
+    if (this.tail.length) this.swingTail(j.hip, pose, time);
+    this.pulse.value = 1.5 + 0.5 * Math.sin(time * 0.07);
+    if (this.bell) this.bell.rotation.set(Math.sin(time * 0.09) * 0.12, 0, pose.lean * 0.35 - pose.roll + Math.sin(time * 0.07) * 0.1);
   }
 
   swingTail(hip, pose, time) {
-    let angle = 1.9 - pose.lean * 0.6 + pose.roll * 0.4;
-    const at = new THREE.Vector3(hip[0] - 5, hip[1] - 1, -2);
-    this.tail.forEach((piece, i) => {
-      angle += i < 4 ? 0.1 : -0.27;
-      const a = angle + Math.sin(time * 0.06 - i * 0.55) * 0.14;
-      piece.position.copy(at);
-      piece.rotation.set(Math.sin(time * 0.045 - i * 0.4) * 0.2, 0, a);
-      at.add(new THREE.Vector3(0, 5.6, 0).applyEuler(piece.rotation));
+    const size = SIZE[this.id], step = 5.4 * size, at = new THREE.Vector3(hip[0] - 3.2 * size, hip[1] - 2, 0), move = new THREE.Vector3();
+    let angle = 2.1 - pose.lean * 0.6 + pose.roll * 0.4;
+    this.tail.forEach((bone, i) => {
+      angle += i < 4 ? 0.08 : -0.25;
+      bone.position.copy(at);
+      bone.rotation.set(Math.sin(time * 0.045 - i * 0.4) * 0.2, 0, angle + Math.sin(time * 0.06 - i * 0.55) * 0.14);
+      at.add(move.set(0, step, 0).applyEuler(bone.rotation));
       at.y = Math.max(at.y, 3);
     });
   }
 
   /** Lights the whole figure up, from 0 to 1. */
-  flash(amount, color = 0xffffff) {
-    if (amount === this.flashed) return;
-    this.flashed = amount;
-    const c = new THREE.Color(color);
-    for (const m of this.materials) {
-      m.emissive.copy(m.userData.emissive).lerp(c, amount);
-      m.emissiveIntensity = m.userData.strength + (0.9 - m.userData.strength) * amount;
-    }
+  flash(amount) {
+    for (const m of this.materials) m.emissive.setRGB(0.8 * amount, 0.72 * amount, 0.6 * amount);
   }
 }

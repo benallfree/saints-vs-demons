@@ -122,7 +122,7 @@ export function targetPose(f, time = 0) {
 /** How fast the drawn pose should follow the target pose, per step. */
 export const followRate = f => (f.state === 'attack' ? 0.8 : f.state === 'hit' || f.state === 'block' ? 0.6 : 0.3);
 
-const BONES = { thigh: 21.5, shin: 21.5, arm: 15.5, forearm: 16, torso: 25, neck: 14, shoulder: 9.5, pelvis: 5.5 };
+export const BONES = { thigh: 21.5, shin: 21.5, arm: 15.5, forearm: 16, torso: 25, neck: 14, shoulder: 9.5, pelvis: 5.5 };
 const STRETCH = 1.12;
 export const SIZE = { tolliver: 1, skarn: 1.05 };
 

@@ -3,12 +3,14 @@ import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { bake } from './tools/bake.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const port = Number(process.env.PORT ?? 5180);
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
-const allowed = ['index.html', 'style.css', 'src' + sep, join('node_modules', 'three', 'build') + sep];
+const allowed = ['index.html', 'style.css', 'src' + sep, 'build' + sep, join('node_modules', 'three', 'build') + sep];
 
+await bake();
 const server = createServer((req, res) => {
   let path;
   try {
