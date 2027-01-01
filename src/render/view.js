@@ -12,8 +12,10 @@ const WOLF_TURN = 8;
 
 export class View {
   constructor(canvas) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.shadowMap.enabled = true;
+    // Explicit software-renderer test tier; normal/default play retains full quality.
+    this.low = new URLSearchParams(location.search).get('quality') === 'low';
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !this.low });
+    this.renderer.shadowMap.enabled = !this.low;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
     this.scene = new THREE.Scene();
@@ -191,7 +193,7 @@ export class View {
   }
 
   resize(width, height) {
-    this.renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+    this.renderer.setPixelRatio(this.low ? 0.5 : Math.min(2, devicePixelRatio));
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();

@@ -1,7 +1,6 @@
 # Saints versus Demons
 
-A retro one-on-one fighting game that runs in the web browser. One of seven saints fights Skarn, a horned demon. One person
-can play either side against the computer, or two people can share a keyboard.
+A retro one-on-one fighting game that runs in the web browser. Choose any of eight fighters, including Skarn, and face a computer opponent selected uniformly from the other seven. This is a single-player game; saint-versus-saint matches are possible.
 
 Play it at https://benallfree.github.io/saints-vs-demons/.
 
@@ -31,7 +30,7 @@ Every push to `main` runs the tests, builds the game and publishes it on GitHub 
 
 ## Controls
 
-| | Player 1 | Player 2 |
+| | Primary keys | Alternate keys |
 |---|---|---|
 | Walk, jump, crouch | A D, W, S | Arrow keys |
 | Light punch, heavy punch | F, G | K, L |
@@ -43,7 +42,15 @@ Every push to `main` runs the tests, builds the game and publishes it on GitHub 
 - A light attack that lands can go straight into the special move.
 - Esc pauses. M turns the sound on or off.
 
-In a one-player match, both sets of keys control your fighter.
+Both sets of keys control Player 1. Player 2 is always the computer.
+
+### Character selection
+
+Choose **1 player** to open eight full-body 3D character tiles. Browse with the mouse, arrow keys or WASD; the side panel shows the selected fighter’s biography, gameplay class, fighting style and actual special move. Click a tile to inspect it, then **Continue**, or press Enter to confirm. Tab reaches the tiles and Back/Continue buttons; Esc returns to the title.
+
+Historical saints have static previews. Tolliver, Skarn and Michael rotate slowly; reduced-motion preferences stop all turntables. These are the existing game models, not new figure assets. Bios distinguish history, Scripture and original fiction; all combat is fantasy. Sources and qualifications are in [docs/BIOGRAPHIES.md](docs/BIOGRAPHIES.md).
+
+Confirming a fighter draws the CPU challenger, then shows the matchup and difficulty choices. Each other fighter has a 1-in-7 chance. P1 always starts on the left and uses their home stage (Skarn uses the abbey). Rematch and Restart match retain the pairing and difficulty; choosing a fighter again draws a fresh opponent.
 
 ## Demo
 
@@ -67,7 +74,6 @@ title. The demo has music and sound effects, but the browser keeps the page sile
 Each saint has a stage of their own: the abbey for Tolliver, then Calcutta, a battlefield, heaven, a chapel, Ireland and a
 forest. A fight takes 3 to 5 seconds to load when it needs a new stage.
 
-When two people play, player 1 chooses a saint and player 2 plays Skarn.
 
 ## Rules
 
@@ -77,7 +83,7 @@ round counts for both fighters.
 ## Limits
 
 There is one demon. Game controllers and touch screens don't work. Some keyboards can't
-report many keys held at once, which can drop presses when two people play.
+report many keys held at once, which can drop simultaneous inputs.
 
 ## Character browser
 
@@ -125,6 +131,7 @@ page. During a match, a demo or a menu, the page waits until the title screen is
   is the same body turned around, so a sword stays in the right hand. `facingLeft()` in `poses.js` turns its chest toward the camera.
   `effects.js` draws the fire, sparks, dust, mist and shots, with its parts in `effects/`. The fire and the mist are gas that
   the graphics card simulates (`effects/fluid.js`).
+- `src/selection.js` holds selection profiles and the uniform distinct-opponent draw. `src/render/selection.js` draws the full-body tiles using the existing WebGL context; static previews are cached. Each fighter has an independent projectile/effect slot.
 - `src/characters/` is the character browser. `moves.js` records the moves, `camera.js` has the views and the page address, and
   `browser.js` draws the page. `src/start.js` starts either this or the game.
 - `src/sound.js` starts the music and the sound effects. It makes simple effects itself when the recordings don't load.

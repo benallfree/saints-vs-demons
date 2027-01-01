@@ -111,7 +111,7 @@ export class Shots {
     }
   }
 
-  /** One step. Only a saint throws shots, and never two at once. A shot that is gone fades for a moment. */
+  /** One step. One visual slot per fighter; each fighter has at most one shot. A shot that is gone fades for a moment. */
   step(shot) {
     const look = shot && this.looks[shot.spec.look ?? 'toll'], { fade, time } = this.uniforms;
     if (look && look !== this.now) {

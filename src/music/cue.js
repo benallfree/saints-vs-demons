@@ -11,7 +11,7 @@ const LOW_HEALTH = 0.25;
 export function cue(m, title) {
   if (title) return { theme: 'title' };
   const [a, b] = m.fighters;
-  const ending = a.wins === b.wins ? 'draw' : a.wins > b.wins ? 'saint' : 'demon';
+  const ending = a.wins === b.wins ? 'draw' : (a.wins > b.wins ? a : b).id === 'skarn' ? 'demon' : 'saint';
   if (m.phase === 'matchEnd') return { theme: m.phaseT > ENDING_OVER ? 'title' : ending };
   if (m.phase === 'roundEnd') {
     if (m.phaseT < ANNOUNCED) return { theme: null };

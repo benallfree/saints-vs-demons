@@ -1,0 +1,10 @@
+{
+  "scope": "Existing stylized fighting-game models, not photoreal archviz. Scores assess fidelity to docs/ART_DIRECTION.md, not realism of historical likenesses.",
+  "views": [{
+    "name": "character_selection",
+    "reference": "docs/ART_DIRECTION.md",
+    "capture": "External GPU selection screenshot supplied with patch",
+    "scores": {"geometry": 8, "objects": 8, "materials": 8, "lighting": 8, "camera_match": 8, "artifacts": 8},
+    "notes": "All eight original full-body models visible, including Joan's banner, Patrick's staff and Michael's wings. Gold/violet palette, readable dossier and selected gold border match the written direction. Michael occupies less portrait height to keep his entire wingspan visible. Sculpted anatomy and procedural cloth remain visibly stylized; no claim of photoreal historical likeness. No new assets or poses. Original renderer has no global bloom pass; existing emissive shaders/glow sprites are deliberately preserved rather than redesigning unrelated rendering."
+  }]
+}

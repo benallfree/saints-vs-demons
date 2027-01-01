@@ -20,8 +20,8 @@ export class Effects {
     this.particles = new Particles(scene);
     this.ground = new Ground(this.particles);
     this.rush = new Rush(scene, renderer, this.particles);
-    this.saints = new Saints(scene, renderer, this.particles, this.ground);
-    this.shots = new Shots(scene);
+    this.saints = [0, 1].map(() => new Saints(scene, renderer, this.particles, this.ground));
+    this.shots = [0, 1].map(() => new Shots(scene));
     // One lamp serves the fire, the blows and the light of the saints, because every lamp costs time on the whole stage. It fades
     // unless something feeds it.
     this.lamp = new THREE.PointLight(0xffffff, 0, 300, 1);
@@ -41,8 +41,8 @@ export class Effects {
     this.particles.list.length = 0;
     this.lamp.intensity = 0;
     this.rush.clear();
-    this.shots.clear();
-    this.saints.start(m.fighters[0].id);
+    this.shots.forEach(shots => shots.clear());
+    this.saints.forEach((saint, i) => saint.start(m.fighters[i].id));
   }
 
   /**
@@ -50,8 +50,8 @@ export class Effects {
    * next start() hides it all again.
    */
   warm(draw) {
-    const parts = [this.rush.fluid.group, this.saints.mist.group, this.saints.trail.mesh, ...Object.values(this.shots.looks).map(l => l.group)], shown = parts.map(p => p.visible);
-    for (const fluid of [this.rush.fluid, this.saints.mist]) {
+    const parts = [this.rush.fluid.group, ...this.saints.flatMap(s => [s.mist.group, s.trail.mesh]), ...this.shots.flatMap(s => Object.values(s.looks).map(l => l.group))], shown = parts.map(p => p.visible);
+    for (const fluid of [this.rush.fluid, ...this.saints.map(s => s.mist)]) {
       fluid.aim(0);
       fluid.add([0, 50], [0, 50], 1, 0, 0, 0, 0);
       fluid.step(1, 1);
@@ -101,7 +101,7 @@ export class Effects {
       if (metal) this.sparks(e.x, e.y, dir, 14, 7);
       return;
     }
-    if (glow) this.glow(e, glow);
+    if (glow) this.glow(e, glow, 1, m);
     else this.flash(e.x, e.y, e.heavy ? 44 : 30, [0.9, 0.68, 0.42], e.heavy ? 0.24 : 0.17);
     if (!glow) this.shine(e.x, e.y, 42, 0xffd9a0, e.heavy ? 190 : 80);
     if (withSword(e.id, e.move) || metal) this.sparks(e.x, e.y, dir, e.heavy ? 30 : 13, e.heavy ? 8 : 5.5);
@@ -110,7 +110,7 @@ export class Effects {
 
   block(e, m) {
     const victim = m.fighters[e.target], dir = -victim.facing, glow = e.move === 'special' && GLOWS[e.id], metal = ARMORED.has(victim.id) || withSword(e.id, e.move);
-    if (glow) this.glow(e, glow, 0.6);
+    if (glow) this.glow(e, glow, 0.6, m);
     if (e.id === 'skarn' && e.move === 'special') this.rush.burst(e.x, e.y, -dir);
     if (metal) {
       this.sparks(e.x, e.y, -dir, e.heavy ? 22 : 12, e.heavy ? 6.5 : 5);
@@ -120,10 +120,11 @@ export class Effects {
   }
 
   /** The light of a shot, when it leaves the hand or lands. */
-  glow({ x, y }, [color, lamp], strong = 1) {
+  glow({ x, y, id }, [color, lamp], strong = 1, m) {
     this.flash(x, Math.max(8, y), 84 * strong, color, 0.6, 10);
     this.shine(x, Math.max(14, y), 40, lamp, 140 * strong);
-    this.saints.burst(x, Math.max(8, y), strong);
+    const owner = m.fighters.findIndex(f => f.id === id);
+    this.saints[owner]?.burst(x, Math.max(8, y), strong);
   }
 
   event(e, m) {
@@ -137,7 +138,7 @@ export class Effects {
       this.ground.bits(e.x, 4, { wide: 10, strong: 0.7 });
     } else if (e.type === 'jump') this.ground.dust(e.x, { count: 4, wide: 9, strong: 0.9, size: 0.85 });
     else if (e.type === 'shot') {
-      if (GLOWS[e.id]) this.glow(e, GLOWS[e.id], 0.5);
+      if (GLOWS[e.id]) this.glow(e, GLOWS[e.id], 0.5, m);
       else this.ground.dust(e.x, { count: 6, strong: 1.3 });
     }
   }
@@ -149,9 +150,9 @@ export class Effects {
     if (this.lamp.intensity < 1) this.lamp.intensity = 0;
     m.fighters.forEach((f, i) => {
       if (f.id === 'skarn') this.rush.step(f, bodies[i], stop, this.shine);
-      else this.saints.step(f, bodies[i], m.shots.find(s => s.owner === i), stop, this.shine);
+      else this.saints[i].step(f, bodies[i], m.shots.find(s => s.owner === i), stop, this.shine);
     });
-    this.shots.step(m.shots[0]);
+    this.shots.forEach((shots, i) => shots.step(m.shots.find(s => s.owner === i)));
     // The lava throws embers into the air.
     if (this.embers && Math.random() < 0.3) {
       this.particles.add(EMBER, [STAGE_W / 2 + any(110, 370), 2, any(-140, -70)], [any(-0.25, 0.25), any(0.7, 1.5), 0.1], { life: any(90, 160), size: any(3, 6), color: [1.5, 0.5, 0.08], cool: true, wander: 0.05, drag: 0.995, grow: 0.5 });
