@@ -60,18 +60,32 @@ const DETAIL = `
     return normalize(abs(det) * N - sign(det) * (dH.x * r1 + dH.y * r2));
   }`;
 
+// Cloth that would sink through the floor lies on it instead.
+const keepAboveFloor = (s, uniforms) => {
+  s.uniforms.ground = uniforms.ground;
+  s.vertexShader = s.vertexShader
+    .replace('#include <common>', '#include <common>\n uniform float ground;')
+    .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed.y = max(transformed.y, ground + .25);');
+};
+
+/** One plain color for a whole figure, without the fine surface detail. The character browser uses it to show the shape. */
+export function plainMaterial(rig, options) {
+  const m = new THREE.MeshStandardMaterial(options);
+  m.onBeforeCompile = s => keepAboveFloor(s, rig.uniforms);
+  return m;
+}
+
 function material(uniforms, options = {}) {
   const m = new THREE.MeshStandardMaterial({ emissive: 0x000000, envMapIntensity: 1, ...options });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms);
+    keepAboveFloor(s, uniforms);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec4 tint; attribute vec4 surface; uniform float ground;
+        attribute vec4 tint; attribute vec4 surface;
         varying vec3 vRest; varying vec3 vTint; varying vec3 vSurf; flat varying float vKind;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vRest = position; vTint = tint.rgb; vSurf = surface.rgb; vKind = floor(surface.a * 255. + .5);`)
-      // Cloth that would sink through the floor lies on it instead.
-      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed.y = max(transformed.y, ground + .25);');
+        vRest = position; vTint = tint.rgb; vSurf = surface.rgb; vKind = floor(surface.a * 255. + .5);`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>' + DETAIL)
       .replace('#include <color_fragment>', `diffuseColor.rgb = pow(vTint, vec3(2.2));

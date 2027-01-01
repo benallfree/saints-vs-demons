@@ -270,6 +270,8 @@ addEventListener('keydown', e => {
   }
   if (view.boxes.visible && e.code === 'Digit9' && !e.repeat) return void (game.frozen = !game.frozen);
   if (view.boxes.visible && e.code === 'Digit8') return void (game.frozen = game.stepOnce = true);
+  // The title screen and the choice of fighter open the character browser with the fighter they show.
+  if (e.code === 'KeyC' && !e.repeat && (current?.startsDemo || wanted)) return location.assign('?characters=' + (wanted ?? game.match.fighters[0].id));
   if (current) {
     const n = current.items.length, move = { ArrowUp: -current.columns, KeyW: -current.columns, ArrowDown: current.columns, KeyS: current.columns, ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[e.code];
     if (move && n) {

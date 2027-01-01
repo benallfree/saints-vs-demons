@@ -64,6 +64,37 @@ round counts for both fighters.
 There is one demon. Game controllers and touch screens don't work. Some keyboards can't
 report many keys held at once, which can drop presses when two people play.
 
+## Character browser
+
+The character browser shows one character at a time, without a stage, so that the model can be checked from every side. It has
+the eight fighters and Francis's wolf. Open it in either of these ways:
+
+- Add `?characters=` and a name to the address, such as http://localhost:5180/?characters=joan. The names are `tolliver`,
+  `teresa`, `joan`, `michael`, `pio`, `patrick`, `francis`, `skarn` and `wolf`.
+- Press C on the title screen or while choosing a fighter. The game's menus don't mention this key.
+
+| Action | Mouse or trackpad | Keys |
+|---|---|---|
+| Turn | Drag | |
+| Move the picture | Right-drag or Shift-drag | |
+| Zoom | Scroll or pinch | |
+| Angled, front, game side, back, far side, top, below, face | Buttons | 1 to 8 |
+| Reset the view, turntable | Buttons | R, T |
+| Previous and next character | Buttons or the list | [ and ] |
+| Previous and next move | The list | Up and down arrows |
+| Play or pause | Button | Space |
+| One step back or forward | Buttons or the slider | Left and right arrows, or comma and period |
+| Gray surface, wireframe, skeleton | Buttons | G, W, K |
+| Mirrored, as the game shows the fighter on the right | Button | M |
+| Hide the panels | | H |
+| Go to the game | | Esc |
+
+The speed buttons slow the move down to a half, a quarter or a tenth. The moves are recorded from the match rules, so each
+step is the one that the game shows. The steps in which a hit stops both fighters are left out. Effects and shots aren't shown.
+
+The address changes with what is shown. While a move is paused, the address has its step too, so a copied address opens the
+same picture.
+
 ## Code
 
 - `src/sim/` is the match: rules, moves and the computer opponent. It runs 60 steps a second and doesn't draw anything.
@@ -71,6 +102,8 @@ report many keys held at once, which can drop presses when two people play.
 - `src/demo.js` chooses the rounds of the demo. It plays each round ahead of time without drawing it, to find one in which the
   saint's special move lands.
 - `src/render/` draws the match with three.js. `poses.js` holds the fighters' poses, and `stages/` the stages.
+- `src/characters/` is the character browser. `moves.js` records the moves, `camera.js` has the views and the page address, and
+  `browser.js` draws the page. `src/start.js` starts either this or the game.
 - `src/sound.js` makes the sound effects and starts the music.
 - `src/music/` is the music. `score.js` holds the notes, `cue.js` chooses what to play at each point of a match, and
   `player.js` plays it. `assets/music/samples.mp3` holds the recorded instruments (3.2 MB).
