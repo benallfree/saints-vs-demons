@@ -1,10 +1,16 @@
 // The place where the fight happens. Each place is a file in stages/; x 0 of the stage is x 0 of the scene.
 import * as THREE from 'three';
 import { build as abbey } from './stages/abbey.js';
+import { build as battlefield } from './stages/battlefield.js';
+import { build as calcutta } from './stages/calcutta.js';
+import { build as chapel } from './stages/chapel.js';
+import { build as forest } from './stages/forest.js';
+import { build as heaven } from './stages/heaven.js';
+import { build as ireland } from './stages/ireland.js';
 import { Kit } from './stages/kit.js';
 
 /** Every stage, with the seed that fixes its random details. */
-const STAGES = { abbey: [abbey, 77] };
+const STAGES = { abbey: [abbey, 77], calcutta: [calcutta, 31], battlefield: [battlefield, 52], heaven: [heaven, 5], chapel: [chapel, 18], ireland: [ireland, 63], forest: [forest, 41] };
 export const STAGE_IDS = Object.keys(STAGES);
 
 function glowTexture() {
