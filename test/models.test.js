@@ -2,9 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ball, pack, Sculpture } from '../tools/sculpt/engine.mjs';
 import { LINKS, REST } from '../tools/sculpt/rest.mjs';
-import { pieces as skarn, rest as skarnRest } from '../tools/sculpt/skarn.mjs';
-import { pieces as tolliver, rest as tolliverRest } from '../tools/sculpt/tolliver.mjs';
 import { BONES } from '../src/render/poses.js';
+import { FIGHTERS } from '../src/sim/fighters.js';
 
 const apart = (a, b) => Math.hypot(...REST[a].origin.map((v, i) => v - REST[b].origin[i]));
 
@@ -26,7 +25,8 @@ test('a sculpted ball is a closed surface that faces outward', () => {
   for (let i = 0; i < m.position.length; i += 3) assert.ok(m.normal[i] * m.position[i] + m.normal[i + 1] * (m.position[i + 1] - 53) + m.normal[i + 2] * m.position[i + 2] > 0);
 });
 
-for (const [id, pieces, rest] of [['tolliver', tolliver, tolliverRest], ['skarn', skarn, skarnRest]]) {
+for (const id of Object.keys(FIGHTERS)) {
+  const { pieces, rest } = await import(`../tools/sculpt/${id}.mjs`);
   test(`${id}'s cloth is finite and moves with bones that exist`, () => {
     for (const make of pieces.cloth) {
       const m = make();

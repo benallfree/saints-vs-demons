@@ -1,7 +1,7 @@
 # Saints versus Demons
 
-A retro one-on-one fighting game that runs in the web browser. Tolliver, a monk who rings the abbey bell, fights Skarn, a
-horned demon. One person can play against the computer, or two people can share a keyboard.
+A retro one-on-one fighting game that runs in the web browser. One of seven saints fights Skarn, a horned demon. One person
+can play either side against the computer, or two people can share a keyboard.
 
 ## Play
 
@@ -12,7 +12,7 @@ npm install
 npm start
 ```
 
-The first start takes about 5 seconds longer, because it sculpts the fighters and saves them in `build/`. Then open http://localhost:5180. To use another port, run `PORT=9000 npm start`.
+The first start takes about 30 seconds longer, because it sculpts the fighters and saves them in `build/`. Then open http://localhost:5180. To use another port, run `PORT=9000 npm start`.
 
 ## Controls
 
@@ -30,6 +30,21 @@ The first start takes about 5 seconds longer, because it sculpts the fighters an
 
 In a one-player match, both sets of keys control your fighter.
 
+## Fighters
+
+| Fighter | Special move |
+|---|---|
+| Brother Tolliver | Toll: the ring of his bell flies across the stage |
+| Mother Teresa | Mercy: a slow light that heals her when it lands |
+| Saint Joan of Arc | Siege Charge: she runs at the opponent with her sword forward |
+| Archangel Michael | Ascension: he flies upward with his sword, which stops jump attacks |
+| Padre Pio | Bilocation: he vanishes and strikes from behind |
+| Saint Patrick | Serpent Bane: a wave along the ground, which has to be blocked crouching |
+| Saint Francis | Brother Wolf: his wolf runs at the opponent |
+| Skarn the demon | Cinder Rush: he runs through shots in a cloud of fire |
+
+When two people play, player 1 chooses a saint and player 2 plays Skarn.
+
 ## Rules
 
 A match is best of three rounds of 60 seconds. When time runs out, the fighter with more health wins the round. A drawn
@@ -37,7 +52,7 @@ round counts for both fighters.
 
 ## Limits
 
-There is one stage and one fighter on each side. Game controllers and touch screens don't work. Some keyboards can't
+There is one stage and one demon. Game controllers and touch screens don't work. Some keyboards can't
 report many keys held at once, which can drop presses when two people play.
 
 ## Code
