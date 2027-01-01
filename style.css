@@ -56,4 +56,6 @@ th { color: #ffd34d; }
 #menu .grid button.on { background: #ffd34d; border-color: #fff3c0; }
 .about { font-size: calc(1.3 * var(--u)); text-transform: none; letter-spacing: 0; font-family: Arial, sans-serif; font-weight: 600; }
 .about b { color: #ffd34d; text-transform: uppercase; margin-right: .8em; }
+#menu.card { background: #070614d9; }
+#demo { position: absolute; inset: auto 0 calc(1.6 * var(--u)); text-align: center; font: 600 calc(1.3 * var(--u)) / 1.2 Arial, sans-serif; text-transform: none; letter-spacing: 0; pointer-events: none; }
 #debug { position: absolute; left: calc(3 * var(--u)); bottom: calc(2 * var(--u)); font: 600 calc(1.25 * var(--u)) / 1.4 ui-monospace, Menlo, monospace; white-space: pre; text-transform: none; letter-spacing: 0; background: #000a; padding: .5em .8em; }

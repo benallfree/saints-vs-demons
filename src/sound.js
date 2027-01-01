@@ -49,10 +49,10 @@ export class Sound {
     if (this.musicBus) this.musicBus.gain.setTargetAtTime(on ? MUSIC_PAUSED : MUSIC, this.ctx.currentTime, 0.1);
   }
 
-  /** Plays the music that fits the match. Call it every frame. */
-  follow(match, demo) {
+  /** Plays the music that fits the match, or the title theme behind the menus. Call it every frame. */
+  follow(match, title) {
     if (!this.music) return;
-    const now = { ...cue(match, demo), match, round: match.round }, was = this.playing;
+    const now = { ...cue(match, title), match, round: match.round }, was = this.playing;
     this.playing = now;
     if (now.theme !== was.theme || (now.theme === 'fight' && (now.match !== was.match || now.round !== was.round))) this.music.play(now.theme, now);
     else if (now.extra !== was.extra) this.music.extra(!!now.extra);

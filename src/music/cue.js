@@ -8,8 +8,8 @@ const ENDING_OVER = 660;
 const LOW_HEALTH = 0.25;
 
 /** { theme, start, extra }: a theme from score.js or null for none, which of its starting points to use, and whether to add the extra parts. */
-export function cue(m, demo) {
-  if (demo) return { theme: 'title' };
+export function cue(m, title) {
+  if (title) return { theme: 'title' };
   const [a, b] = m.fighters;
   const ending = a.wins === b.wins ? 'draw' : a.wins > b.wins ? 'saint' : 'demon';
   if (m.phase === 'matchEnd') return { theme: m.phaseT > ENDING_OVER ? 'title' : ending };

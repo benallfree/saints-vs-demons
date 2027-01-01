@@ -30,6 +30,12 @@ The first start takes about 30 seconds longer, because it sculpts the fighters a
 
 In a one-player match, both sets of keys control your fighter.
 
+## Demo
+
+In the demo the computer plays both sides. It shows one round with each of the seven saints, on that saint's stage, and then
+starts again. Choose Demo on the title screen, or leave the title screen alone for 30 seconds. Any key or click returns to the
+title. The demo has music and sound effects, but the browser keeps the page silent until the first key or click.
+
 ## Fighters
 
 | Fighter | Special move |
@@ -62,6 +68,8 @@ report many keys held at once, which can drop presses when two people play.
 
 - `src/sim/` is the match: rules, moves and the computer opponent. It runs 60 steps a second and doesn't draw anything.
   Move timing, damage and hit boxes are in `src/sim/fighters.js`.
+- `src/demo.js` chooses the rounds of the demo. It plays each round ahead of time without drawing it, to find one in which the
+  saint's special move lands.
 - `src/render/` draws the match with three.js. `poses.js` holds the fighters' poses, and `stages/` the stages.
 - `src/sound.js` makes the sound effects and starts the music.
 - `src/music/` is the music. `score.js` holds the notes, `cue.js` chooses what to play at each point of a match, and

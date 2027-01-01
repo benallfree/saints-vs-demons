@@ -2,12 +2,13 @@
 import { aiInput, createAI, LEVELS } from './sim/ai.js';
 import { FIGHTERS, SAINTS } from './sim/fighters.js';
 import { createMatch, data, FIGHT_CALL, STEPS_PER_SECOND, stepMatch, WINS_NEEDED } from './sim/match.js';
+import { demoOver, demoPlayers, demoSaint, demoSeed, IDLE_STEPS } from './demo.js';
 import { Keyboard } from './keys.js';
 import { Sound } from './sound.js';
 import { View } from './render/view.js';
 
 const $ = s => document.querySelector(s);
-const screen = $('#screen'), menu = $('#menu'), call = $('#call'), hud = $('#hud'), debug = $('#debug');
+const screen = $('#screen'), menu = $('#menu'), call = $('#call'), hud = $('#hud'), debug = $('#debug'), demoLine = $('#demo');
 const view = new View($('#view')), sound = new Sound(), keys = new Keyboard();
 
 const game = {
@@ -18,7 +19,12 @@ const game = {
   saint: 'tolliver',
   twoPlayers: false,
   level: 'normal',
-  demo: true,
+  /**
+   * 'title' is the silent match behind the menus, without health bars.
+   * 'demo' is a round the computer plays against itself, shown like a fight.
+   * 'fight' is a match with at least one person.
+   */
+  mode: 'title',
   /** True while a player chooses a fighter: both stand still and the clock doesn't run. */
   preview: false,
   paused: false,
@@ -27,23 +33,24 @@ const game = {
 };
 let seed = Date.now() % 1e9;
 
-function begin(demo) {
-  game.demo = demo;
+/** Starts a match in one of the modes of game.mode. A demo round also needs its saint and seed. */
+function begin(mode, round = null) {
+  game.mode = mode;
   game.paused = game.preview = false;
   view.closeUp = null;
-  game.match = createMatch({ saint: demo ? demoSaint() : game.saint });
-  const ai = () => createAI(demo ? 'normal' : game.level, seed++);
-  game.ais = [0, 1].map(i => (demo || (!game.twoPlayers && i !== game.human) ? ai() : null));
+  game.match = createMatch({ saint: round?.saint ?? (mode === 'title' ? titleSaint() : game.saint) });
+  const ai = () => createAI(mode === 'title' ? 'normal' : game.level, seed++);
+  game.ais = round ? demoPlayers(round.seed) : [0, 1].map(i => (mode === 'title' || (!game.twoPlayers && i !== game.human) ? ai() : null));
   view.start(game.match);
   shownCall = '';
   call.innerHTML = '';
-  hud.hidden = demo;
+  hud.hidden = mode === 'title';
   sound.quiet(false);
   keys.clear();
 }
 
 /** A saint for the match behind the title: any that is already loaded. */
-function demoSaint() {
+function titleSaint() {
   const ready = SAINTS.filter(id => view.models[id] && (id !== 'francis' || view.models.wolf));
   return ready[Math.floor(Math.random() * ready.length)];
 }
@@ -56,7 +63,7 @@ async function preview(id) {
   await view.load([saint]);
   if (wanted !== id) return;
   if (!game.preview || game.match.fighters[0].id !== saint) {
-    begin(true);
+    begin('title');
     game.match = createMatch({ saint });
     game.match.phase = 'fight';
     game.ais = [null, null];
@@ -78,9 +85,12 @@ const CONTROLS = `<table>
 The special move also works as down, down-forward, forward and a punch. Esc pauses, M turns sound on or off, 0 shows the hit boxes.</p>`;
 
 let current = null, chosen = 0;
+/** Steps without input on the title screen. */
+let idle = 0;
 
 function open(title, items, { low = false, extra = '', back = null, start = 0, columns = 1, onMark = null, style = '' } = {}) {
   current = { items, back, columns, onMark };
+  idle = 0;
   wanted = null;
   chosen = start;
   screen.classList.remove('fighting');
@@ -110,12 +120,14 @@ function close() {
 }
 
 function title() {
-  if (!game.demo || !game.match || game.preview) begin(true);
+  if (game.mode !== 'title' || !game.match || game.preview) begin('title');
   open('<h1>Saints<em>versus</em><span>Demons</span></h1>', [
     ['1 player', () => pickFighter()],
     ['2 players', () => pickFighter(true)],
+    ['Demo', startDemo],
     ['Controls', controls],
   ]);
+  current.startsDemo = true;
 }
 const controls = () => open('<h2>Controls</h2>', [['Back', title]], { extra: CONTROLS, back: title });
 /** A grid of fighters with the marked one shown behind it. */
@@ -149,15 +161,16 @@ async function fight() {
   loadingScreen();
   try {
     await view.load([game.saint, 'skarn']);
-    // Building a stage stops the page for a moment, so the loading screen has to be drawn first.
-    await new Promise(done => requestAnimationFrame(() => setTimeout(done)));
+    await drawn();
     view.stage.show(FIGHTERS[game.saint].stage);
   } catch (e) {
     return failed(e);
   }
   close();
-  begin(false);
+  begin('fight');
 }
+/** Building a stage stops the page for a moment, so the screen that covers it has to be drawn first. */
+const drawn = () => new Promise(done => requestAnimationFrame(() => setTimeout(done)));
 function loadingScreen() {
   current = { items: [] };
   menu.className = 'open';
@@ -170,6 +183,60 @@ function failed(e) {
   menu.querySelector('p').textContent = e.message;
   console.error(e);
 }
+
+// The demo
+
+/** The demo that is running, or null. It is set while a stage loads too, when game.mode can still be 'title'. */
+let demo = null;
+/** Counts the demo rounds, so that a later demo goes on with the next saint. */
+let turn = 0;
+/** The shortest time the card before a round stays up, so that it can be read. */
+const CARD_MS = 2500;
+
+function startDemo() {
+  demo = {};
+  demoLine.hidden = false;
+  nextDemoRound();
+}
+/** Shows a card about the next saint while the fighters and the stage load, then starts the round. */
+async function nextDemoRound() {
+  const running = demo, id = demoSaint(turn++), f = FIGHTERS[id];
+  game.paused = true;
+  hud.hidden = true;
+  call.innerHTML = '';
+  current = { items: [] };
+  menu.className = 'open card';
+  menu.innerHTML = `<h2>${f.title}</h2><p class="about"><b>${f.specialName}</b>${f.about}</p>`;
+  try {
+    const read = new Promise(done => setTimeout(done, CARD_MS));
+    await view.load([id, 'skarn']);
+    await drawn();
+    if (demo !== running) return;
+    view.stage.show(f.stage);
+    const round = { saint: id, seed: demoSeed(id, seed) };
+    seed = round.seed + 2;
+    await read;
+    if (demo !== running) return;
+    close();
+    begin('demo', round);
+  } catch (e) {
+    if (demo !== running) return;
+    endDemo();
+    failed(e);
+  }
+}
+function endDemo() {
+  demo = null;
+  demoLine.hidden = true;
+}
+function leaveDemo() {
+  endDemo();
+  sound.unlock();
+  // The match that the demo stopped belongs to no menu, so the title always starts a new one.
+  game.match = null;
+  title();
+}
+
 function pause() {
   game.paused = true;
   sound.quiet(true);
@@ -187,6 +254,12 @@ const over = () => open('', [['Rematch', fight], ['Choose fighter', () => pickFi
 
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  idle = 0;
+  if (demo) {
+    // The key that chose the demo may still be held down and repeat.
+    if (!e.repeat) leaveDemo();
+    return e.preventDefault();
+  }
   sound.unlock();
   if (e.code === 'KeyM' && !e.repeat) return sound.toggle();
   if (e.code === 'Digit0' && !e.repeat) {
@@ -213,9 +286,15 @@ addEventListener('keydown', e => {
   if (!e.repeat && keys.down(e.code) || e.code.startsWith('Arrow')) e.preventDefault();
 });
 addEventListener('keyup', e => keys.up(e.code));
+// The demo ends when the button goes down. The click that follows has no menu item under both its ends, so it chooses nothing.
+addEventListener('pointerdown', () => {
+  idle = 0;
+  if (demo) leaveDemo();
+});
+addEventListener('pointermove', () => { idle = 0; });
 addEventListener('blur', () => {
   keys.clear();
-  if (!game.demo && !current && !game.frozen) pause();
+  if (game.mode === 'fight' && !current && !game.frozen) pause();
 });
 
 // Health bars and announcements
@@ -227,7 +306,7 @@ const sides = ['.left', '.right'].map(s => {
 let shownCall = '';
 
 function announce(m) {
-  if (game.demo) return '';
+  if (game.mode === 'title') return '';
   const name = i => data(m.fighters[i]).name;
   if (m.phase === 'intro') {
     const final = m.fighters.every(f => f.wins === WINS_NEEDED - 1);
@@ -251,7 +330,7 @@ function drawHud(m) {
     void call.offsetWidth;
     call.classList.add('pop');
   }
-  if (game.demo) return;
+  if (game.mode === 'title') return;
   const seconds = Math.ceil(m.clock / STEPS_PER_SECOND);
   $('#clock').textContent = seconds;
   $('#clock').classList.toggle('low', seconds <= 10);
@@ -295,13 +374,16 @@ function tick() {
   if (game.preview) m.clock = 999;
   stepMatch(m, game.ais.map((ai, i) => (ai ? aiInput(ai, m, i) : person[i])));
   view.step(m);
-  if (!game.demo) {
+  if (game.mode !== 'title') {
     m.events.forEach(e => sound.event(e));
     trackCombos(m);
   }
-  if (m.phase === 'matchEnd' && !wasOver) {
-    if (game.demo) begin(true);
-  } else if (m.phase === 'matchEnd' && !game.demo && !current && m.phaseT > 50) over();
+  if (game.mode === 'demo') {
+    if (demoOver(m)) nextDemoRound();
+  } else if (game.mode === 'title') {
+    if (m.phase === 'matchEnd' && !wasOver) begin('title');
+    if (current?.startsDemo && ++idle >= IDLE_STEPS) startDemo();
+  } else if (m.phase === 'matchEnd' && !current && m.phaseT > 50) over();
 }
 
 let last = performance.now(), owed = 0;
@@ -317,7 +399,7 @@ function frame(now) {
     tick();
   }
   view.render(game.match);
-  sound.follow(game.match, game.demo);
+  sound.follow(game.match, game.mode === 'title');
   drawHud(game.match);
   if (!debug.hidden) drawDebug(game.match);
 }
